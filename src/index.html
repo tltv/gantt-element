@@ -70,6 +70,7 @@
         Width:<input id="ganttwidth" type="text" onchange="onWidthChange()" value="100%"></input>
         Height:<input id="ganttheight" type="text" onchange="onHeightChange()" value="100%"></input>
         Fast Touch Mode:<input id="ganttfasttouchmode" type="checkbox" onchange="onFastTouchModeChange()" value="false" title="Fast Touch Mode makes touch move events more responsive but in expense of scrolling working anywhere over the content area."></input>
+        Current Time:<input id="ganttcurrenttime" type="checkbox" onchange="onCurrentTimeChange()" title="Highlight current day in the timeline and show current time as a vertical line. Moves the range around today if needed."></input>
       </div>
       <div class="wrapper-for-gantt">
         <div id="left-wrapper">
@@ -153,6 +154,20 @@
       function onFastTouchModeChange() {
         let fastTouchMode = document.getElementById("ganttfasttouchmode").checked;
         document.getElementById("gantt").ignoreTouchTimeWindow = fastTouchMode ? 0 : 100;
+      }
+
+      function onCurrentTimeChange() {
+        let gantt = document.getElementById("gantt");
+        let visible = document.getElementById("ganttcurrenttime").checked;
+        if (visible) {
+          let now = new Date();
+          let today = now.toISOString().substring(0, 10);
+          if (today < gantt.start.substring(0, 10) || today > gantt.end.substring(0, 10)) {
+            gantt.start = new Date(now.getTime() - 14 * 24 * 3600 * 1000).toISOString().substring(0, 10);
+            gantt.end = new Date(now.getTime() + 50 * 24 * 3600 * 1000).toISOString().substring(0, 10);
+          }
+        }
+        gantt.currentTimeVisible = visible;
       }
 
       document.getElementById("gantt").addEventListener('gantt-element-ready', event => {
