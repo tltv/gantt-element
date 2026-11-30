@@ -21,6 +21,7 @@ export let GanttElement = class GanttElement extends BackgroundGridMixin(GanttEv
         --grid-line-color: #eee;
         --gantt-element-width: 100%;
         --gantt-element-height: auto;
+        --gantt-current-time-color: #e53935;
 
         width: var(--gantt-element-width);
         height: var(--gantt-element-height);
@@ -63,6 +64,16 @@ export let GanttElement = class GanttElement extends BackgroundGridMixin(GanttEv
         overflow: hidden;
       }
 
+      #current-time {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 0;
+        border-left: 1px solid var(--gantt-current-time-color);
+        pointer-events: none;
+        z-index: 1;
+      }
+
       #mv-el {
         position: absolute;
 				top: 0;
@@ -90,11 +101,13 @@ export let GanttElement = class GanttElement extends BackgroundGridMixin(GanttEv
           .monthRowVisible="${this.monthRowVisible}"
           .yearRowVisible="${this.yearRowVisible}"
           .monthNames="${this.monthNames}"
-          .weekdayNames="${this.weekdayNames}">
+          .weekdayNames="${this.weekdayNames}"
+          .currentDateVisible="${this.currentTimeVisible}">
       </timeline-element>
       <div id="container">
         <div id="content">
           <slot @slotchange=${this.handleSlotchange}></slot>
+          <div id="current-time" style="display: none;"></div>
         </div>
       </div>
       <div id="mv-el" style="display: none;"></div>
@@ -110,6 +123,10 @@ export let GanttElement = class GanttElement extends BackgroundGridMixin(GanttEv
         this.twelveHourClock = false;
         this.monthRowVisible = true;
         this.yearRowVisible = true;
+        /* Show current day highlighted in the timeline and current time as a vertical line in the content. */
+        this.currentTimeVisible = false;
+        this._currentTimeTimer = null;
+        this._lastCurrentTimeHour = null;
         this._resizeObserver = new ResizeObserver(() => {
             this.updateSize();
         });
@@ -135,7 +152,19 @@ export let GanttElement = class GanttElement extends BackgroundGridMixin(GanttEv
         else if (changedProperties.has('resizableSteps')) {
             this._steps.forEach(step => step.refresh());
         }
+        if (changedProperties.has('currentTimeVisible')) {
+            this.updateCurrentTimeTimer();
+            this.updateCurrentTimeIndicator();
+        }
         super.updated(changedProperties);
+    }
+    connectedCallback() {
+        super.connectedCallback();
+        this.updateCurrentTimeTimer();
+    }
+    disconnectedCallback() {
+        this.stopCurrentTimeTimer();
+        super.disconnectedCallback();
     }
     handleSlotchange(e) {
         super.handleSlotchange(e);
@@ -152,6 +181,7 @@ export let GanttElement = class GanttElement extends BackgroundGridMixin(GanttEv
             self.updateGanttContainerStyle();
             self.updateContainerStyle();
             self.updateContentWidth();
+            self.updateCurrentTimeIndicator();
         });
     }
     async timelineUpdated() {
@@ -159,6 +189,61 @@ export let GanttElement = class GanttElement extends BackgroundGridMixin(GanttEv
         this.updateContentWidth();
         this._steps.forEach(step => step.refresh());
         this.updateContainerStyle();
+        this.updateCurrentTimeIndicator();
+    }
+    /**
+     * Update position and visibility of the current time indicator line in the content.
+     * Line is hidden when feature is disabled or current time is outside of the timeline range.
+     */
+    updateCurrentTimeIndicator() {
+        var _a;
+        const indicator = (_a = this.shadowRoot) === null || _a === void 0 ? void 0 : _a.getElementById('current-time');
+        if (!indicator) {
+            return;
+        }
+        const timeline = this._timeline;
+        const now = new Date();
+        if (!this.currentTimeVisible || !timeline
+            || !timeline.internalInclusiveStartDateTime || !timeline.internalInclusiveEndDateTime
+            || now.getTime() < timeline.internalInclusiveStartDateTime.getTime()
+            || now.getTime() > timeline.internalInclusiveEndDateTime.getTime()) {
+            indicator.style.display = 'none';
+            return;
+        }
+        indicator.style.left = timeline.getLeftPositionPercentageStringForDate(now, this.getContentWidth());
+        indicator.style.display = '';
+    }
+    updateCurrentTimeTimer() {
+        if (this.currentTimeVisible && this.isConnected) {
+            if (this._currentTimeTimer == null) {
+                this._lastCurrentTimeHour = this.getCurrentHourStamp();
+                this._currentTimeTimer = window.setInterval(() => this.onCurrentTimeTick(), 60 * 1000);
+            }
+        }
+        else {
+            this.stopCurrentTimeTimer();
+        }
+    }
+    stopCurrentTimeTimer() {
+        if (this._currentTimeTimer != null) {
+            window.clearInterval(this._currentTimeTimer);
+            this._currentTimeTimer = null;
+        }
+    }
+    onCurrentTimeTick() {
+        this.updateCurrentTimeIndicator();
+        const hourStamp = this.getCurrentHourStamp();
+        if (hourStamp !== this._lastCurrentTimeHour) {
+            // day or hour has changed, let timeline update its current date/hour highlight
+            this._lastCurrentTimeHour = hourStamp;
+            if (this._timeline) {
+                this._timeline.refreshCurrentDate();
+            }
+        }
+    }
+    getCurrentHourStamp() {
+        // 15 minute slots so that hour/day changes are noticed also in time zones with 30/45 minute offsets
+        return Math.floor(Date.now() / (15 * 60 * 1000));
     }
     updateContentWidth() {
         if ((ElementUtil.getHeight(this.getContent()) > ElementUtil.getHeight(this._container))) {
@@ -364,6 +449,9 @@ __decorate([
 __decorate([
     property()
 ], GanttElement.prototype, "weekdayNames", void 0);
+__decorate([
+    property({ type: Boolean })
+], GanttElement.prototype, "currentTimeVisible", void 0);
 GanttElement = __decorate([
     customElement('gantt-element')
 ], GanttElement);

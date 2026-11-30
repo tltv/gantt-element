@@ -44,7 +44,11 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
   @property({ type: Boolean }) yearRowVisible: boolean = true;
   @property() monthNames: string[];
   @property() weekdayNames: string[];
+  /* Show current day highlighted in the timeline and current time as a vertical line in the content. */
+  @property({ type: Boolean }) currentTimeVisible: boolean = false;
 
+  private _currentTimeTimer: number = null;
+  private _lastCurrentTimeHour: number = null;
 
   _resizeObserver = new ResizeObserver(() => {
     this.updateSize();
@@ -61,6 +65,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
         --grid-line-color: #eee;
         --gantt-element-width: 100%;
         --gantt-element-height: auto;
+        --gantt-current-time-color: #e53935;
 
         width: var(--gantt-element-width);
         height: var(--gantt-element-height);
@@ -103,6 +108,16 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
         overflow: hidden;
       }
 
+      #current-time {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 0;
+        border-left: 1px solid var(--gantt-current-time-color);
+        pointer-events: none;
+        z-index: 1;
+      }
+
       #mv-el {
         position: absolute;
 				top: 0;
@@ -131,11 +146,13 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
           .monthRowVisible="${this.monthRowVisible}"
           .yearRowVisible="${this.yearRowVisible}"
           .monthNames="${this.monthNames}"
-          .weekdayNames="${this.weekdayNames}">
+          .weekdayNames="${this.weekdayNames}"
+          .currentDateVisible="${this.currentTimeVisible}">
       </timeline-element>
       <div id="container">
         <div id="content">
           <slot @slotchange=${this.handleSlotchange}></slot>
+          <div id="current-time" style="display: none;"></div>
         </div>
       </div>
       <div id="mv-el" style="display: none;"></div>
@@ -168,8 +185,22 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     else if (changedProperties.has('resizableSteps'))  {
       this._steps.forEach(step => step.refresh());
     }
-    
+    if (changedProperties.has('currentTimeVisible')) {
+      this.updateCurrentTimeTimer();
+      this.updateCurrentTimeIndicator();
+    }
+
     super.updated(changedProperties);
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    this.updateCurrentTimeTimer();
+  }
+
+  disconnectedCallback() {
+    this.stopCurrentTimeTimer();
+    super.disconnectedCallback();
   }
 
   handleSlotchange(e: Event) {
@@ -189,6 +220,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
       self.updateGanttContainerStyle();
       self.updateContainerStyle();
       self.updateContentWidth();
+      self.updateCurrentTimeIndicator();
     })
   }
 
@@ -197,6 +229,64 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     this.updateContentWidth();
     this._steps.forEach(step => step.refresh());
     this.updateContainerStyle();
+    this.updateCurrentTimeIndicator();
+  }
+
+  /**
+   * Update position and visibility of the current time indicator line in the content.
+   * Line is hidden when feature is disabled or current time is outside of the timeline range.
+   */
+  public updateCurrentTimeIndicator() {
+    const indicator = <HTMLElement>this.shadowRoot?.getElementById('current-time');
+    if (!indicator) {
+      return;
+    }
+    const timeline = this._timeline;
+    const now = new Date();
+    if (!this.currentTimeVisible || !timeline
+      || !timeline.internalInclusiveStartDateTime || !timeline.internalInclusiveEndDateTime
+      || now.getTime() < timeline.internalInclusiveStartDateTime.getTime()
+      || now.getTime() > timeline.internalInclusiveEndDateTime.getTime()) {
+      indicator.style.display = 'none';
+      return;
+    }
+    indicator.style.left = timeline.getLeftPositionPercentageStringForDate(now, this.getContentWidth());
+    indicator.style.display = '';
+  }
+
+  private updateCurrentTimeTimer() {
+    if (this.currentTimeVisible && this.isConnected) {
+      if (this._currentTimeTimer == null) {
+        this._lastCurrentTimeHour = this.getCurrentHourStamp();
+        this._currentTimeTimer = window.setInterval(() => this.onCurrentTimeTick(), 60 * 1000);
+      }
+    } else {
+      this.stopCurrentTimeTimer();
+    }
+  }
+
+  private stopCurrentTimeTimer() {
+    if (this._currentTimeTimer != null) {
+      window.clearInterval(this._currentTimeTimer);
+      this._currentTimeTimer = null;
+    }
+  }
+
+  private onCurrentTimeTick() {
+    this.updateCurrentTimeIndicator();
+    const hourStamp = this.getCurrentHourStamp();
+    if (hourStamp !== this._lastCurrentTimeHour) {
+      // day or hour has changed, let timeline update its current date/hour highlight
+      this._lastCurrentTimeHour = hourStamp;
+      if (this._timeline) {
+        this._timeline.refreshCurrentDate();
+      }
+    }
+  }
+
+  private getCurrentHourStamp(): number {
+    // 15 minute slots so that hour/day changes are noticed also in time zones with 30/45 minute offsets
+    return Math.floor(Date.now() / (15 * 60 * 1000));
   }
   
 
