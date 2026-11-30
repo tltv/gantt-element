@@ -9,7 +9,7 @@
     "date-fns": "^4.1.0",
     "date-fns-tz": "^3.0.0",
     "lit": "^2.8.0",
-    "tltv-timeline-element": "^1.0.20"
+    "tltv-timeline-element": "^1.0.22"
   },
   "devDependencies": {
     "clean-webpack-plugin": "^4.0.0",

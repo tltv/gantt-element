@@ -278,9 +278,8 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     if (hourStamp !== this._lastCurrentTimeHour) {
       // day or hour has changed, let timeline update its current date/hour highlight
       this._lastCurrentTimeHour = hourStamp;
-      const timeline = <any>this._timeline;
-      if (timeline && typeof timeline.refreshCurrentDate === 'function') {
-        timeline.refreshCurrentDate();
+      if (this._timeline) {
+        this._timeline.refreshCurrentDate();
       }
     }
   }
