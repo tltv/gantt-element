@@ -16,6 +16,9 @@ export declare class GanttElement extends GanttElement_base {
     yearRowVisible: boolean;
     monthNames: string[];
     weekdayNames: string[];
+    currentTimeVisible: boolean;
+    private _currentTimeTimer;
+    private _lastCurrentTimeHour;
     _resizeObserver: ResizeObserver;
     scrollbarWidth: number;
     static get styles(): import("lit").CSSResult;
@@ -23,9 +26,20 @@ export declare class GanttElement extends GanttElement_base {
     constructor();
     firstUpdated(changedProperties: any): void;
     updated(changedProperties: any): void;
+    connectedCallback(): void;
+    disconnectedCallback(): void;
     handleSlotchange(e: Event): void;
     updateSize(): void;
     timelineUpdated(): Promise<void>;
+    /**
+     * Update position and visibility of the current time indicator line in the content.
+     * Line is hidden when feature is disabled or current time is outside of the timeline range.
+     */
+    updateCurrentTimeIndicator(): void;
+    private updateCurrentTimeTimer;
+    private stopCurrentTimeTimer;
+    private onCurrentTimeTick;
+    private getCurrentHourStamp;
     updateContentWidth(): void;
     updateContentHeight(): void;
     calculateScrollbarWidth(): number;
