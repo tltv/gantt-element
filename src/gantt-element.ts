@@ -401,10 +401,11 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
   /**
    * Returns true when resolution blocks between the first and the last block
    * don't share the same width. First and last blocks may be partial and are
-   * not compared. Trailing spacer block is ignored.
+   * not compared. Trailing spacer block is ignored. Fixed-width resolutions
+   * (Hour, Day, Week) are skipped to avoid unnecessary layout reads.
    */
   private hasVariableWidthResolutionBlocks(resDivElementCount: number, secondResolutionBlockWidth: number): boolean {
-    if (secondResolutionBlockWidth == null) {
+    if (secondResolutionBlockWidth == null || this.isFixedWidthResolution()) {
       return false;
     }
     const children = this._timeline.resolutionDiv.children;
@@ -419,6 +420,12 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
       }
     }
     return false;
+  }
+
+  private isFixedWidthResolution(): boolean {
+    return this.resolution === Resolution.Hour
+      || this.resolution === Resolution.Day
+      || this.resolution === Resolution.Week;
   }
 
   private updateContainerBackgroundSize(contentOverflowingHorizontally: boolean, gridBlockWidthPx: number) {
