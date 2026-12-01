@@ -53,6 +53,13 @@ export declare class GanttElement extends GanttElement_base {
      * (Hour, Day, Week) are skipped to avoid unnecessary layout reads.
      */
     private hasVariableWidthResolutionBlocks;
+    /**
+     * Hour resolution requires hour accuracy ("yyyy-MM-ddTHH") from the
+     * timeline's start and end. Date-only values (e.g. "2020-04-01") are
+     * completed with the given default hour, otherwise timeline would build
+     * an invalid date from them.
+     */
+    private toTimelineDateTime;
     private isFixedWidthResolution;
     private updateContainerBackgroundSize;
     private updateContainerBackgroundPosition;

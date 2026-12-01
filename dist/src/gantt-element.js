@@ -92,8 +92,8 @@ export let GanttElement = class GanttElement extends BackgroundGridMixin(GanttEv
       <timeline-element id="timeline" scrollContainerId="container"
           .directlyInsideScrollContainer="${false}"
           .resolution="${this.resolution}" 
-          .startDateTime="${this.start}" 
-          .endDateTime="${this.end}"
+          .startDateTime="${this.toTimelineDateTime(this.start, "00")}"
+          .endDateTime="${this.toTimelineDateTime(this.end, "23")}"
           .timeZone="${this.zone}"
           .locale="${this.locale}"
           .firstDayOfWeek="${this.firstDayOfWeek}"
@@ -360,6 +360,18 @@ export let GanttElement = class GanttElement extends BackgroundGridMixin(GanttEv
             }
         }
         return false;
+    }
+    /**
+     * Hour resolution requires hour accuracy ("yyyy-MM-ddTHH") from the
+     * timeline's start and end. Date-only values (e.g. "2020-04-01") are
+     * completed with the given default hour, otherwise timeline would build
+     * an invalid date from them.
+     */
+    toTimelineDateTime(value, defaultHour) {
+        if (this.resolution === Resolution.Hour && value && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            return `${value}T${defaultHour}`;
+        }
+        return value;
     }
     isFixedWidthResolution() {
         return this.resolution === Resolution.Hour
