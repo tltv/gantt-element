@@ -25,6 +25,7 @@ export let GanttElement = class GanttElement extends BackgroundGridMixin(GanttEv
 
         width: var(--gantt-element-width);
         height: var(--gantt-element-height);
+        min-width: 0;
       }
 
       #gantt-container {
@@ -92,8 +93,8 @@ export let GanttElement = class GanttElement extends BackgroundGridMixin(GanttEv
       <timeline-element id="timeline" scrollContainerId="container"
           .directlyInsideScrollContainer="${false}"
           .resolution="${this.resolution}" 
-          .startDateTime="${this.start}" 
-          .endDateTime="${this.end}"
+          .startDateTime="${this.toTimelineDateTime(this.start, "00")}"
+          .endDateTime="${this.toTimelineDateTime(this.end, "23")}"
           .timeZone="${this.zone}"
           .locale="${this.locale}"
           .firstDayOfWeek="${this.firstDayOfWeek}"
@@ -318,6 +319,13 @@ export let GanttElement = class GanttElement extends BackgroundGridMixin(GanttEv
             secondResolutionBlock = this._timeline.resolutionDiv.children[1];
             secondResolutionBlockWidth = ElementUtil.getWidth(secondResolutionBlock);
         }
+        if (this.hasVariableWidthResolutionBlocks(resDivElementCount, secondResolutionBlockWidth)) {
+            // Repeating background grid can't represent blocks with varying
+            // widths (e.g. Month and Year resolutions). Hide it instead of
+            // drawing a misaligned grid.
+            this.hideGrid();
+            return;
+        }
         let contentOverflowingHorizontally = this.isContentOverflowingHorizontally();
         let adjustBgPosition = secondResolutionBlockWidth != null
             && firstResolutionBlockWidth !== secondResolutionBlockWidth;
@@ -330,6 +338,46 @@ export let GanttElement = class GanttElement extends BackgroundGridMixin(GanttEv
         }
         this.updateContainerBackgroundSize(contentOverflowingHorizontally, gridBlockWidthPx);
         this.updateContainerBackgroundPosition(firstResolutionBlockWidth, contentOverflowingHorizontally, gridBlockWidthPx, adjustBgPosition);
+    }
+    /**
+     * Returns true when resolution blocks between the first and the last block
+     * don't share the same width. First and last blocks may be partial and are
+     * not compared. Trailing spacer block is ignored. Fixed-width resolutions
+     * (Hour, Day, Week) are skipped to avoid unnecessary layout reads.
+     */
+    hasVariableWidthResolutionBlocks(resDivElementCount, secondResolutionBlockWidth) {
+        if (secondResolutionBlockWidth == null || this.isFixedWidthResolution()) {
+            return false;
+        }
+        const children = this._timeline.resolutionDiv.children;
+        let blockCount = resDivElementCount;
+        if (blockCount > 0 && children[blockCount - 1].classList.contains("spacer")) {
+            blockCount--;
+        }
+        for (let i = 2; i < blockCount - 1; i++) {
+            const width = ElementUtil.getWidth(children[i]);
+            if (Math.abs(width - secondResolutionBlockWidth) > 0.5) {
+                return true;
+            }
+        }
+        return false;
+    }
+    /**
+     * Hour resolution requires hour accuracy ("yyyy-MM-ddTHH") from the
+     * timeline's start and end. Date-only values (e.g. "2020-04-01") are
+     * completed with the given default hour, otherwise timeline would build
+     * an invalid date from them.
+     */
+    toTimelineDateTime(value, defaultHour) {
+        if (this.resolution === Resolution.Hour && value && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            return `${value}T${defaultHour}`;
+        }
+        return value;
+    }
+    isFixedWidthResolution() {
+        return this.resolution === Resolution.Hour
+            || this.resolution === Resolution.Day
+            || this.resolution === Resolution.Week;
     }
     updateContainerBackgroundSize(contentOverflowingHorizontally, gridBlockWidthPx) {
         let gridBlockWidth = null;

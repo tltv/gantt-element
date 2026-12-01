@@ -67,6 +67,13 @@
     <div class="main">
       <div class="tools">
         <button onclick="addNewStep()">Add new step</button>
+        Resolution:<select id="ganttresolution" onchange="onResolutionChange()">
+          <option value="Hour">Hour</option>
+          <option value="Day" selected>Day</option>
+          <option value="Week">Week</option>
+          <option value="Month">Month</option>
+          <option value="Year">Year</option>          
+        </select>
         Width:<input id="ganttwidth" type="text" onchange="onWidthChange()" value="100%"></input>
         Height:<input id="ganttheight" type="text" onchange="onHeightChange()" value="100%"></input>
         Fast Touch Mode:<input id="ganttfasttouchmode" type="checkbox" onchange="onFastTouchModeChange()" value="false" title="Fast Touch Mode makes touch move events more responsive but in expense of scrolling working anywhere over the content area."></input>
@@ -151,6 +158,10 @@
         document.getElementById("left-wrapper").style.height = height;
       }
 
+      function onResolutionChange() {
+        document.getElementById("gantt").setAttribute("resolution", document.getElementById("ganttresolution").value);
+      }
+
       function onFastTouchModeChange() {
         let fastTouchMode = document.getElementById("ganttfasttouchmode").checked;
         document.getElementById("gantt").ignoreTouchTimeWindow = fastTouchMode ? 0 : 100;
@@ -169,6 +180,27 @@
         }
         gantt.currentTimeVisible = visible;
       }
+
+      // Browsers (e.g. Firefox) restore form control values on page reload
+      // without firing change events. Apply restored values to the gantt
+      // so it matches the controls.
+      window.addEventListener('load', () => {
+        const isRestored = (id) => {
+          const el = document.getElementById(id);
+          if (el.type === "checkbox") {
+            return el.checked !== el.defaultChecked;
+          }
+          if (el.tagName === "SELECT") {
+            return !el.options[el.selectedIndex].defaultSelected;
+          }
+          return el.value !== el.defaultValue;
+        };
+        if (isRestored("ganttresolution")) onResolutionChange();
+        if (isRestored("ganttwidth")) onWidthChange();
+        if (isRestored("ganttheight")) onHeightChange();
+        if (isRestored("ganttfasttouchmode")) onFastTouchModeChange();
+        if (isRestored("ganttcurrenttime")) onCurrentTimeChange();
+      });
 
       document.getElementById("gantt").addEventListener('gantt-element-ready', event => {
         document.getElementById("left-content").style.height = "calc(" + document.getElementById("gantt").childElementCount + " * 30px)";

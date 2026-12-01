@@ -46,6 +46,21 @@ export declare class GanttElement extends GanttElement_base {
     private convertGanttHeightToContainerHeight;
     private updateGanttContainerStyle;
     private updateContainerStyle;
+    /**
+     * Returns true when resolution blocks between the first and the last block
+     * don't share the same width. First and last blocks may be partial and are
+     * not compared. Trailing spacer block is ignored. Fixed-width resolutions
+     * (Hour, Day, Week) are skipped to avoid unnecessary layout reads.
+     */
+    private hasVariableWidthResolutionBlocks;
+    /**
+     * Hour resolution requires hour accuracy ("yyyy-MM-ddTHH") from the
+     * timeline's start and end. Date-only values (e.g. "2020-04-01") are
+     * completed with the given default hour, otherwise timeline would build
+     * an invalid date from them.
+     */
+    private toTimelineDateTime;
+    private isFixedWidthResolution;
     private updateContainerBackgroundSize;
     private updateContainerBackgroundPosition;
     private getBgGridCellHeight;
