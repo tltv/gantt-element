@@ -25,6 +25,7 @@ export let GanttElement = class GanttElement extends BackgroundGridMixin(GanttEv
 
         width: var(--gantt-element-width);
         height: var(--gantt-element-height);
+        min-width: 0;
       }
 
       #gantt-container {

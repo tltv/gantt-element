@@ -69,6 +69,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
 
         width: var(--gantt-element-width);
         height: var(--gantt-element-height);
+        min-width: 0;
       }
 
       #gantt-container {

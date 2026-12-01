@@ -181,6 +181,27 @@
         gantt.currentTimeVisible = visible;
       }
 
+      // Browsers (e.g. Firefox) restore form control values on page reload
+      // without firing change events. Apply restored values to the gantt
+      // so it matches the controls.
+      window.addEventListener('load', () => {
+        const isRestored = (id) => {
+          const el = document.getElementById(id);
+          if (el.type === "checkbox") {
+            return el.checked !== el.defaultChecked;
+          }
+          if (el.tagName === "SELECT") {
+            return !el.options[el.selectedIndex].defaultSelected;
+          }
+          return el.value !== el.defaultValue;
+        };
+        if (isRestored("ganttresolution")) onResolutionChange();
+        if (isRestored("ganttwidth")) onWidthChange();
+        if (isRestored("ganttheight")) onHeightChange();
+        if (isRestored("ganttfasttouchmode")) onFastTouchModeChange();
+        if (isRestored("ganttcurrenttime")) onCurrentTimeChange();
+      });
+
       document.getElementById("gantt").addEventListener('gantt-element-ready', event => {
         document.getElementById("left-content").style.height = "calc(" + document.getElementById("gantt").childElementCount + " * 30px)";
         document.getElementById("gantt").registerScrollElement(document.getElementById("left-scroller")); 
