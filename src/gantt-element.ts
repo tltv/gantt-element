@@ -373,6 +373,14 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
       secondResolutionBlockWidth = ElementUtil.getWidth(secondResolutionBlock);
     }
 
+    if (this.hasVariableWidthResolutionBlocks(resDivElementCount, secondResolutionBlockWidth)) {
+      // Repeating background grid can't represent blocks with varying
+      // widths (e.g. Month and Year resolutions). Hide it instead of
+      // drawing a misaligned grid.
+      this.hideGrid();
+      return;
+    }
+
     let contentOverflowingHorizontally: boolean = this.isContentOverflowingHorizontally();
 
     let adjustBgPosition: boolean = secondResolutionBlockWidth != null
@@ -388,6 +396,29 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
 
     this.updateContainerBackgroundPosition(firstResolutionBlockWidth, contentOverflowingHorizontally, gridBlockWidthPx,
       adjustBgPosition);
+  }
+
+  /**
+   * Returns true when resolution blocks between the first and the last block
+   * don't share the same width. First and last blocks may be partial and are
+   * not compared. Trailing spacer block is ignored.
+   */
+  private hasVariableWidthResolutionBlocks(resDivElementCount: number, secondResolutionBlockWidth: number): boolean {
+    if (secondResolutionBlockWidth == null) {
+      return false;
+    }
+    const children = this._timeline.resolutionDiv.children;
+    let blockCount: number = resDivElementCount;
+    if (blockCount > 0 && children[blockCount - 1].classList.contains("spacer")) {
+      blockCount--;
+    }
+    for (let i = 2; i < blockCount - 1; i++) {
+      const width: number = ElementUtil.getWidth(<HTMLElement>children[i]);
+      if (Math.abs(width - secondResolutionBlockWidth) > 0.5) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private updateContainerBackgroundSize(contentOverflowingHorizontally: boolean, gridBlockWidthPx: number) {
