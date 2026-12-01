@@ -46,6 +46,14 @@ export declare class GanttElement extends GanttElement_base {
     private convertGanttHeightToContainerHeight;
     private updateGanttContainerStyle;
     private updateContainerStyle;
+    /**
+     * Returns true when resolution blocks between the first and the last block
+     * don't share the same width. First and last blocks may be partial and are
+     * not compared. Trailing spacer block is ignored. Fixed-width resolutions
+     * (Hour, Day, Week) are skipped to avoid unnecessary layout reads.
+     */
+    private hasVariableWidthResolutionBlocks;
+    private isFixedWidthResolution;
     private updateContainerBackgroundSize;
     private updateContainerBackgroundPosition;
     private getBgGridCellHeight;
