@@ -1,6 +1,6 @@
 import { LitElement } from 'lit';
 import { property } from 'lit/decorators.js';
-import { toDate, format } from 'date-fns-tz';
+import { toDate, format, formatInTimeZone } from 'date-fns-tz';
 
 export class GanttStepBase extends LitElement {
 
@@ -11,32 +11,86 @@ export class GanttStepBase extends LitElement {
     /* Unique id. if not given, uid will match position automatically. Substep gets prefix from owner uid: <owner.uid>-<uid> */
     @property() public uid: string;
 
-    /* Inclusive start Date (millisecond accuracy) */
-    @property({
-        reflect: true,
-        converter: {
-            fromAttribute: (value: string, type) => {
-                return toDate(value);
-            },
-            toAttribute: (value: Date, type) => {
-                return format(value, "yyyy-MM-dd'T'HH:mm:ss");
-            }
-        }
-    })
+    /*
+     * Inclusive start Date (millisecond accuracy).
+     * The 'start' attribute ("yyyy-MM-ddTHH:mm:ss") is interpreted in the owning gantt's time zone ('zone'),
+     * not in the browser's local time zone. Attribute is kept in sync with the property (reflected).
+     */
+    @property({ attribute: false })
     public start: Date;
-    /* Inclusive end Date (millisecond accuracy). */
-    @property({
-        reflect: true,
-        converter: {
-            fromAttribute: (value: string, type) => { 
-              return toDate(value);
-            },
-            toAttribute: (value: Date, type) => { 
-              return format(value, "yyyy-MM-dd'T'HH:mm:ss");
-            }
-        } 
-    })
+    /* Inclusive end Date (millisecond accuracy). Attribute handling is the same as with 'start'. */
+    @property({ attribute: false })
     public end: Date;
+
+    private static readonly DATE_ATTRIBUTES = ['start', 'end'];
+    private static readonly DATE_FORMAT = "yyyy-MM-dd'T'HH:mm:ss";
+    /* Attribute values last written by this element itself, to ignore them in attributeChangedCallback. */
+    private _reflectedDateAttrs: { [name: string]: string } = {};
+    /* Dates parsed from attributes and the zone used for parsing; used to re-parse when the gantt's zone becomes known. */
+    private _parsedDates: { [name: string]: { date: Date, zone: string } } = {};
+
+    static get observedAttributes() {
+        return [...super.observedAttributes, ...GanttStepBase.DATE_ATTRIBUTES];
+    }
+
+    connectedCallback() {
+        super.connectedCallback();
+        // Attributes may have been parsed before the element was attached to a gantt (zone unknown at that time).
+        GanttStepBase.DATE_ATTRIBUTES.forEach(name => {
+            const parsed = this._parsedDates[name];
+            if (parsed && parsed.date === (this as any)[name] && parsed.zone !== this.getZone()) {
+                this.parseDateAttribute(name, this.getAttribute(name));
+            }
+        });
+    }
+
+    attributeChangedCallback(name: string, oldValue: string, value: string) {
+        super.attributeChangedCallback(name, oldValue, value);
+        if (GanttStepBase.DATE_ATTRIBUTES.indexOf(name) >= 0 && value !== this._reflectedDateAttrs[name]) {
+            this.parseDateAttribute(name, value);
+        }
+    }
+
+    updated(changedProperties: any) {
+        super.updated(changedProperties);
+        GanttStepBase.DATE_ATTRIBUTES.forEach(name => {
+            if (changedProperties.has(name)) {
+                this.reflectDateAttribute(name);
+            }
+        });
+    }
+
+    /* Time zone of the owning gantt element, or undefined (browser's local time zone) when not inside a gantt. */
+    public getZone(): string {
+        const gantt: any = this.closest('gantt-element');
+        return (gantt && gantt.zone) || undefined;
+    }
+
+    private parseDateAttribute(name: string, value: string) {
+        const zone = this.getZone();
+        const date = (value) ? toDate(value, zone ? { timeZone: zone } : undefined) : null;
+        this._parsedDates[name] = { date, zone };
+        (this as any)[name] = date;
+    }
+
+    private reflectDateAttribute(name: string) {
+        const date: Date = (this as any)[name];
+        let value: string = null;
+        if (date instanceof Date && !isNaN(date.getTime())) {
+            const zone = this.getZone();
+            value = zone ? formatInTimeZone(date, zone, GanttStepBase.DATE_FORMAT) : format(date, GanttStepBase.DATE_FORMAT);
+        }
+        if (value === this.getAttribute(name)) {
+            return;
+        }
+        this._reflectedDateAttrs[name] = value;
+        if (value === null) {
+            this.removeAttribute(name);
+        } else {
+            this.setAttribute(name, value);
+        }
+        delete this._reflectedDateAttrs[name];
+    }
 
     @property() public backgroundColor = "#fff";
     @property() public stepWidth = "0px";
