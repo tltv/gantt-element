@@ -178,8 +178,9 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
   updated(changedProperties: any) {
     if (changedProperties.has('resolution') 
     || changedProperties.has('start') 
-    || changedProperties.has('end') 
-    || changedProperties.has('yearRowVisible') 
+    || changedProperties.has('end')
+    || changedProperties.has('zone')
+    || changedProperties.has('yearRowVisible')
     || changedProperties.has('monthRowVisible')) {
       this.timelineUpdated();
     }
