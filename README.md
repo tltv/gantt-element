@@ -25,5 +25,9 @@ Firefox and WebKit in Europe/Helsinki. Step dates are wall times in the
 gantt's own time zone (`zone`), and the results must not depend on the
 browser's time zone. See `vitest.config.mts`.
 
+Touch tests run only in Chromium: synthetic touch events need the `Touch`
+and `TouchEvent` constructors, which WebKit and desktop Firefox don't
+provide. They are skipped in those browsers.
+
 Tests marked `test.fails` document known issues; they start failing (and
 should be turned into normal tests) once the issue is fixed.

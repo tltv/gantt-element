@@ -3,8 +3,7 @@
  * gantt dispatches. Dates in event details are wall times in the gantt zone.
  *
  * Mouse events are synthesized and dispatched on the element under the
- * point. Touch handling is not covered yet (no Touch constructor in desktop
- * Firefox).
+ * point. Touch interaction is tested in gantt-element.touch.test.ts.
  *
  * With width 1200 and 30 days, one day is exactly 40px and a row is 30px.
  */
