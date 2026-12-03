@@ -27,7 +27,9 @@ browser's time zone. See `vitest.config.mts`.
 
 Touch tests run only in Chromium: synthetic touch events need the `Touch`
 and `TouchEvent` constructors, which WebKit and desktop Firefox don't
-provide. They are skipped in those browsers.
+provide. They are skipped in those browsers. Touch scrolling is tested with
+real touch input through the Chrome DevTools Protocol (`test/real-touch.ts`),
+also in Chromium only.
 
 Tests marked `test.fails` document known issues; they start failing (and
 should be turned into normal tests) once the issue is fixed.
