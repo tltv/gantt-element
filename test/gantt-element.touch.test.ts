@@ -440,3 +440,134 @@ describe.runIf(canCreateTouchEvents())('touch', () => {
     });
   });
 });
+
+/*
+ * Fast touch mode (the demo's "ganttfasttouchmode" checkbox) sets
+ * ignoreTouchTimeWindow = 0: no scroll detection, so taps and drags react
+ * at once, at the expense of scrolling by touch over the content area.
+ * The demo's normal mode uses ignoreTouchTimeWindow = 100.
+ */
+describe.runIf(canCreateTouchEvents())('fast touch mode (ignoreTouchTimeWindow = 0)', () => {
+  async function fastFixture() {
+    const gantt = await fixture(props, steps);
+    gantt.ignoreTouchTimeWindow = 0;
+    return gantt;
+  }
+
+  test('a quick tap on a step dispatches ganttStepClick', async () => {
+    const gantt = await fastFixture();
+    const clicks = collect<StepEventDetail>(gantt, 'ganttStepClick');
+    const step = rowSteps(gantt)[0];
+    const finger = fingerOn(step);
+    await finger.start();
+    await finger.end();
+    expect(clicks).toHaveLength(1);
+    expect(clicks[0]).toMatchObject({ uid: '0', start: '2020-04-05T00:00:00', end: '2020-04-10T00:00:00', step });
+  });
+
+  test('a quick tap on the background dispatches ganttBackgroundClick', async () => {
+    const gantt = await fastFixture();
+    const clicks = collect<{ index: number; date: string }>(gantt, 'ganttBackgroundClick');
+    const finger = fingerOnBackground(gantt, 20 * DAY_PX, 45);
+    await finger.start();
+    await finger.end();
+    expect(clicks).toHaveLength(1);
+    expect(clicks[0].index).toBe(1);
+    expectWallNear(clicks[0].date, '2020-04-21T00:00:00');
+  });
+
+  test('touching is set at once on a step', async () => {
+    const gantt = await fastFixture();
+    const finger = fingerOn(rowSteps(gantt)[0]);
+    await finger.start();
+    expect(gantt.touching).toBe(true);
+    await finger.end();
+    expect(gantt.touching).toBe(false);
+  });
+
+  test('dragging at once moves the step (released after the tap window)', async () => {
+    const gantt = await fastFixture();
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    const step = rowSteps(gantt)[0];
+    const finger = fingerOn(step);
+    await finger.start();
+    const event = await finger.moveBy(2 * DAY_PX, 0);
+    expect(event.defaultPrevented).toBe(true); // no scrolling over a step
+    expect(step.moving).toBe(true);
+    await sleep(LONG_PRESS);
+    await finger.end();
+    expect(moves).toHaveLength(1);
+    expectWallNear(moves[0].start, '2020-04-07T00:00:00');
+    expectWallNear(moves[0].end, '2020-04-12T00:00:00');
+  });
+
+  test('the first touchmove on a step is prevented (scrolling over steps does not work)', async () => {
+    const gantt = await fastFixture();
+    const finger = fingerOn(rowSteps(gantt)[0]);
+    await finger.start();
+    const event = await finger.moveBy(0, 10, 1);
+    expect(event.defaultPrevented).toBe(true);
+    await finger.end();
+  });
+
+  test('dragging at once resizes the step from its edge', async () => {
+    const gantt = await fastFixture();
+    const resizes = collect<StepEventDetail>(gantt, 'ganttStepResize');
+    const step = rowSteps(gantt)[0];
+    const { right, y } = edges(step);
+    const finger = new Finger(step, [right - 3, y]);
+    await finger.start();
+    await finger.moveBy(DAY_PX, 0);
+    await sleep(LONG_PRESS);
+    await finger.end();
+    expect(resizes).toHaveLength(1);
+    expectWallNear(resizes[0].end, '2020-04-11T00:00:00');
+  });
+
+  test('dragging on the background is not treated as scrolling (no cancel)', async () => {
+    const gantt = await fastFixture();
+    const finger = fingerOnBackground(gantt, 20 * DAY_PX, 45);
+    await finger.start();
+    const event = await finger.moveBy(0, 10, 1);
+    expect(event.defaultPrevented).toBe(false); // the browser may still scroll
+    expect(gantt.touching).toBe(true);
+    await finger.end();
+  });
+
+  // Known issue (see the same test in normal mode): a drag released inside
+  // the tap window is reported as a tap and the step stays at the dragged
+  // position. In fast touch mode every quick swipe over a step hits this.
+  test.fails('a quick drag released inside the tap window moves the step', async () => {
+    const gantt = await fastFixture();
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    const finger = fingerOn(rowSteps(gantt)[0]);
+    await finger.start();
+    await finger.moveBy(2 * DAY_PX, 0);
+    await finger.end();
+    expect(moves).toHaveLength(1);
+    expectWallNear(moves[0].start, '2020-04-07T00:00:00');
+  });
+});
+
+describe.runIf(canCreateTouchEvents())("demo's normal touch mode (ignoreTouchTimeWindow = 100)", () => {
+  test('a tap held 150ms dispatches ganttStepClick', async () => {
+    const gantt = await fixture(props, steps);
+    gantt.ignoreTouchTimeWindow = 100;
+    const clicks = collect(gantt, 'ganttStepClick');
+    const finger = fingerOn(rowSteps(gantt)[0]);
+    await finger.start();
+    await sleep(150);
+    await finger.end();
+    expect(clicks).toHaveLength(1);
+  });
+
+  test('a tap released within 100ms is ignored', async () => {
+    const gantt = await fixture(props, steps);
+    gantt.ignoreTouchTimeWindow = 100;
+    const clicks = collect(gantt, 'ganttStepClick');
+    const finger = fingerOn(rowSteps(gantt)[0]);
+    await finger.start();
+    await finger.end();
+    expect(clicks).toHaveLength(0);
+  });
+});
