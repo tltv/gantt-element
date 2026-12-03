@@ -10,7 +10,7 @@ import { Resolution } from 'tltv-timeline-element/dist/src/model/Resolution.js';
 import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js';
 import { GanttEventsBase } from './gantt-events-base';
 import { BackgroundGridMixin } from './css-background-grid-mixin';
-import { getElementHeightWithMargin } from "./util/ganttUtil";
+import { getElementHeightWithMargin, DEFAULT_ZONE } from "./util/ganttUtil";
 export let GanttElement = class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     static get styles() {
         return css `
@@ -118,7 +118,7 @@ export let GanttElement = class GanttElement extends BackgroundGridMixin(GanttEv
     constructor() {
         super();
         this.resolution = Resolution.Day;
-        this.zone = "Europe/London";
+        this.zone = DEFAULT_ZONE;
         this.locale = "en-US";
         this.firstDayOfWeek = 1; // sunday;
         this.twelveHourClock = false;
@@ -146,9 +146,14 @@ export let GanttElement = class GanttElement extends BackgroundGridMixin(GanttEv
         if (changedProperties.has('resolution')
             || changedProperties.has('start')
             || changedProperties.has('end')
+            || changedProperties.has('zone')
             || changedProperties.has('yearRowVisible')
             || changedProperties.has('monthRowVisible')) {
             this.timelineUpdated();
+        }
+        if (changedProperties.has('zone')) {
+            // re-interpret steps' start/end attributes in the new zone (also nested sub-steps)
+            this.querySelectorAll('gantt-step-element').forEach((step) => step.refreshZone && step.refreshZone());
         }
         else if (changedProperties.has('resizableSteps')) {
             this._steps.forEach(step => step.refresh());

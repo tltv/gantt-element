@@ -6,6 +6,18 @@ export declare class GanttStepBase extends LitElement {
     uid: string;
     start: Date;
     end: Date;
+    private static readonly DATE_ATTRIBUTES;
+    private static readonly DATE_FORMAT;
+    private _reflectedDateAttrs;
+    private _parsedDates;
+    static get observedAttributes(): string[];
+    connectedCallback(): void;
+    refreshZone(): void;
+    attributeChangedCallback(name: string, oldValue: string, value: string): void;
+    updated(changedProperties: any): void;
+    getZone(): string;
+    private parseDateAttribute;
+    private reflectDateAttribute;
     backgroundColor: string;
     stepWidth: string;
     stepLeft: string;

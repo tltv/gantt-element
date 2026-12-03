@@ -6,3 +6,4 @@ export declare function getPointForEvent(event: Event, container: HTMLDivElement
 export declare function getPageX(event: Event, container: HTMLDivElement): number;
 export declare function getPageY(event: Event, container: HTMLDivElement): number;
 export declare function getElementHeightWithMargin(div: HTMLElement): number;
+export declare const DEFAULT_ZONE = "Europe/London";
