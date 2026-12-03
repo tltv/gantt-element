@@ -1,0 +1,461 @@
+/*
+ * Mouse interaction: click, move and resize of steps, and the events the
+ * gantt dispatches. Dates in event details are wall times in the gantt zone.
+ *
+ * Mouse events are synthesized and dispatched on the element under the
+ * point. Touch handling is not covered yet (no Touch constructor in desktop
+ * Firefox).
+ *
+ * With width 1200 and 30 days, one day is exactly 40px and a row is 30px.
+ */
+import { describe, expect, test } from 'vitest';
+import { server } from 'vitest/browser';
+import {
+  APRIL_2020,
+  Resolution,
+  center,
+  click,
+  collect,
+  content,
+  drag,
+  fixture,
+  frames,
+  macrotask,
+  rowSteps,
+  waitForGantt,
+} from './fixture';
+import type { GanttElement, GanttStepElement } from './fixture';
+
+const DAY_PX = 40;
+const props = { ...APRIL_2020, resolution: Resolution.Day, zone: 'Europe/Helsinki' };
+const steps = [
+  { attrs: { start: '2020-04-05T00:00:00', end: '2020-04-10T00:00:00', caption: 'A' } },
+  { attrs: { start: '2020-04-12T00:00:00', end: '2020-04-15T00:00:00', caption: 'B' } },
+];
+
+interface StepEventDetail {
+  uid: string;
+  newUid?: string;
+  start: string;
+  end: string;
+  step: GanttStepElement;
+  event: Event;
+}
+
+interface BackgroundClickDetail {
+  index: number | null;
+  date: string;
+  event: Event;
+}
+
+/** Milliseconds of a wall time string "yyyy-MM-ddTHH:mm:ss" (compared as UTC). */
+function wallMs(wall: string): number {
+  return Date.parse(`${wall}Z`);
+}
+
+/**
+ * Asserts an event detail. Dates (start, end, date) may be up to a minute
+ * early:
+ * - positions map to dates 1 ms too early (see the known issue below), which
+ *   the seconds-precision format turns into e.g. 23:59:59;
+ * - end dates are calculated from the step's rendered width, and WebKit
+ *   rounds layout to 1/64 px (about 34 s at 40 px per day).
+ */
+function expectDetail(detail: object, expected: Record<string, unknown>) {
+  const actual = detail as Record<string, unknown>;
+  for (const [key, value] of Object.entries(expected)) {
+    if (key === 'start' || key === 'end' || key === 'date') {
+      expectWallNear(actual[key] as string, value as string, key);
+    } else if (typeof value === 'object' && value !== null) {
+      expect(actual[key], key).toBe(value);
+    } else {
+      expect(actual[key], key).toEqual(value);
+    }
+  }
+}
+
+function expectWallNear(actual: string, expected: string, label = 'date') {
+  const diff = wallMs(expected) - wallMs(actual);
+  expect(diff, `${label}: ${actual} should be ${expected}`).toBeGreaterThanOrEqual(0);
+  expect(diff, `${label}: ${actual} should be ${expected}`).toBeLessThanOrEqual(60_000);
+}
+
+/** Known issue that only shows in WebKit: `test.fails` there, `test` elsewhere. */
+const failsInWebKit = server.browser === 'webkit' ? test.fails : test;
+
+function edges(el: Element) {
+  const r = el.getBoundingClientRect();
+  return { left: r.left, right: r.right, y: r.top + r.height / 2 };
+}
+
+/** Point in the content area, relative to the content's top-left corner. */
+function contentPoint(gantt: GanttElement, x: number, y: number): [number, number] {
+  const r = content(gantt).getBoundingClientRect();
+  return [r.left + x, r.top + y];
+}
+
+describe('click', () => {
+  test('clicking a step dispatches ganttStepClick', async () => {
+    const gantt = await fixture(props, steps);
+    const clicks = collect<StepEventDetail>(gantt, 'ganttStepClick');
+    const step = rowSteps(gantt)[0];
+    await click(...center(step));
+    expect(clicks).toHaveLength(1);
+    expectDetail(clicks[0], { uid: '0', start: '2020-04-05T00:00:00', end: '2020-04-10T00:00:00', step });
+    expect(clicks[0].event).toBeInstanceOf(MouseEvent);
+  });
+
+  test('clicking a step does not change it', async () => {
+    const gantt = await fixture(props, steps);
+    const moves = collect(gantt, 'ganttStepMove');
+    const step = rowSteps(gantt)[0];
+    const before = edges(step);
+    await click(...center(step));
+    expect(moves).toHaveLength(0);
+    expect(step.start.toISOString()).toBe('2020-04-04T21:00:00.000Z');
+    expect(edges(step).left).toBeCloseTo(before.left, 0);
+    expect(step.moving).toBeFalsy();
+    expect(step.resizing).toBeFalsy();
+  });
+
+  test('clicking the background dispatches ganttBackgroundClick with row index and date', async () => {
+    const gantt = await fixture(props, steps);
+    const clicks = collect<BackgroundClickDetail>(gantt, 'ganttBackgroundClick');
+    await click(...contentPoint(gantt, 2.5 * DAY_PX, 45));
+    expect(clicks).toHaveLength(1);
+    expectDetail(clicks[0], { index: 1, date: '2020-04-03T12:00:00' });
+  });
+
+  test('clicking below the rows gives a null index', async () => {
+    const gantt = await fixture(props, steps, { style: '--gantt-element-height: 300px;' });
+    const clicks = collect<BackgroundClickDetail>(gantt, 'ganttBackgroundClick');
+    await click(...contentPoint(gantt, 10 * DAY_PX, 150));
+    expect(clicks).toHaveLength(1);
+    expectDetail(clicks[0], { index: null, date: '2020-04-11T00:00:00' });
+  });
+
+  test('background click date is in the gantt zone', async () => {
+    const gantt = await fixture({ ...props, zone: 'America/New_York' }, steps);
+    const clicks = collect<BackgroundClickDetail>(gantt, 'ganttBackgroundClick');
+    await click(...contentPoint(gantt, 1.25 * DAY_PX, 10));
+    expectDetail(clicks[0], { index: 0, date: '2020-04-02T06:00:00' });
+  });
+
+  // Known issue: event coordinates are page coordinates, but the gantt's own
+  // position is taken from offsetLeft/offsetTop, which are relative to the
+  // offset parent. Inside a positioned ancestor that is not at the page
+  // origin, the clicked date is off by the ancestor's page offset.
+  test.fails('background click date is right inside a positioned, offset ancestor', async () => {
+    const gantt = await fixture(props, steps, { containerStyle: 'position: relative; margin-left: 100px;' });
+    const clicks = collect<BackgroundClickDetail>(gantt, 'ganttBackgroundClick');
+    await click(...contentPoint(gantt, 2.5 * DAY_PX, 45));
+    expectDetail(clicks[0], { index: 1, date: '2020-04-03T12:00:00' });
+  });
+});
+
+describe('move', () => {
+  test('dragging a step horizontally moves it and dispatches ganttStepMove', async () => {
+    const gantt = await fixture(props, steps);
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    const step = rowSteps(gantt)[0];
+    await drag(...center(step), 2 * DAY_PX, 0);
+    expect(moves).toHaveLength(1);
+    expectDetail(moves[0], { uid: '0', newUid: '0', start: '2020-04-07T00:00:00', end: '2020-04-12T00:00:00', step });
+  });
+
+  test('moved step gets the new dates and attributes', async () => {
+    const gantt = await fixture(props, steps);
+    const step = rowSteps(gantt)[0];
+    await drag(...center(step), -DAY_PX, 0);
+    await step.updateComplete;
+    expect(Date.parse('2020-04-03T21:00:00.000Z') - step.start.getTime()).toBeLessThanOrEqual(1);
+    expectWallNear(step.getAttribute('start')!, '2020-04-04T00:00:00');
+    expectWallNear(step.getAttribute('end')!, '2020-04-09T00:00:00');
+    expect(step.moving).toBe(false);
+  });
+
+  test('moved step is rendered at the new position', async () => {
+    const gantt = await fixture(props, steps);
+    const step = rowSteps(gantt)[0];
+    const before = edges(step);
+    await drag(...center(step), 3 * DAY_PX, 0);
+    await waitForGantt(gantt);
+    expect(edges(step).left).toBeCloseTo(before.left + 3 * DAY_PX, 0);
+    expect(edges(step).y).toBeCloseTo(before.y, 0);
+  });
+
+  test('moving by a fraction of a day gives fractional dates', async () => {
+    const gantt = await fixture(props, steps);
+    const step = rowSteps(gantt)[0];
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    await drag(...center(step), DAY_PX / 4, 0);
+    expectDetail(moves[0], { start: '2020-04-05T06:00:00', end: '2020-04-10T06:00:00' });
+  });
+
+  // Known issue: timeline.getDateForLeftPosition() divides by the range up to
+  // the *inclusive* end (1 ms short), so every position maps to a date a bit
+  // too early. A step moved by exactly two days is reported as 23:59:59.
+  test.fails('moving a step by whole days reports whole-day dates', async () => {
+    const gantt = await fixture(props, steps);
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    await drag(...center(rowSteps(gantt)[0]), 2 * DAY_PX, 0);
+    expect(moves[0]).toMatchObject({ start: '2020-04-07T00:00:00', end: '2020-04-12T00:00:00' });
+  });
+
+  // Known issue (WebKit): the moved step's end is calculated from its rendered
+  // width instead of keeping the duration, and WebKit's 1/64 px layout
+  // rounding makes the step about 34 s shorter after each move.
+  failsInWebKit('moving keeps the step duration', async () => {
+    const gantt = await fixture(props, steps);
+    const step = rowSteps(gantt)[0];
+    const duration = step.end.getTime() - step.start.getTime();
+    await drag(...center(step), 2 * DAY_PX, 0);
+    expect(Math.abs(step.end.getTime() - step.start.getTime() - duration)).toBeLessThan(1000);
+  });
+
+  test('movableSteps=false: horizontal drag dispatches ganttStepMove with unchanged dates', async () => {
+    const gantt = await fixture({ ...props, movableSteps: false }, steps);
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    const step = rowSteps(gantt)[0];
+    await drag(...center(step), 2 * DAY_PX, 0);
+    expect(moves).toHaveLength(1);
+    expectDetail(moves[0], { uid: '0', newUid: '0', start: '2020-04-05T00:00:00', end: '2020-04-10T00:00:00' });
+  });
+
+  test('movableSteps=false and movableStepsBetweenRows=false: drag does nothing', async () => {
+    const gantt = await fixture({ ...props, movableSteps: false, movableStepsBetweenRows: false }, steps);
+    const moves = collect(gantt, 'ganttStepMove');
+    const step = rowSteps(gantt)[0];
+    const before = edges(step);
+    await drag(...center(step), 2 * DAY_PX, 30);
+    expect(moves).toHaveLength(0);
+    expect(edges(step).left).toBeCloseTo(before.left, 0);
+  });
+
+  test('step movable=false: drag does nothing', async () => {
+    const gantt = await fixture(props, [{ attrs: { ...steps[0].attrs }, props: { movable: false } }, steps[1]]);
+    const moves = collect(gantt, 'ganttStepMove');
+    const step = rowSteps(gantt)[0];
+    const before = edges(step);
+    await drag(...center(step), 2 * DAY_PX, 0);
+    expect(moves).toHaveLength(0);
+    expect(step.start.toISOString()).toBe('2020-04-04T21:00:00.000Z');
+    expect(edges(step).left).toBeCloseTo(before.left, 0);
+  });
+
+  test('releasing the mouse outside the gantt cancels the move', async () => {
+    const gantt = await fixture(props, steps);
+    const moves = collect(gantt, 'ganttStepMove');
+    const step = rowSteps(gantt)[0];
+    const before = edges(step);
+    await drag(...center(step), 2 * DAY_PX, 0, { upTarget: document.body });
+    expect(moves).toHaveLength(0);
+    expect(step.start.toISOString()).toBe('2020-04-04T21:00:00.000Z');
+    expect(edges(step).left).toBeCloseTo(before.left, 0);
+    expect(step.moving).toBe(false);
+  });
+});
+
+describe('move between rows', () => {
+  test('dragging a step down one row moves it after the next step', async () => {
+    const gantt = await fixture(props, steps);
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    const [a, b] = rowSteps(gantt);
+    await drag(...center(a), 0, 30);
+    await waitForGantt(gantt);
+    await expect.poll(() => moves.length).toBe(1);
+    expectDetail(moves[0], { uid: '0', newUid: '1', start: '2020-04-05T00:00:00', end: '2020-04-10T00:00:00', step: a });
+    expect(rowSteps(gantt)).toEqual([b, a]);
+  });
+
+  test('ganttStepMove is dispatched after the DOM and positions are updated', async () => {
+    const gantt = await fixture(props, steps);
+    const [a, b] = rowSteps(gantt);
+    const seen: { order: GanttStepElement[]; position: number }[] = [];
+    gantt.addEventListener('ganttStepMove', () => seen.push({ order: rowSteps(gantt), position: a.position }));
+    await drag(...center(a), 0, 30);
+    await expect.poll(() => seen.length).toBe(1);
+    expect(seen[0]).toEqual({ order: [b, a], position: 1 });
+  });
+
+  test('rows are laid out again after the move', async () => {
+    const gantt = await fixture(props, steps);
+    const [a, b] = rowSteps(gantt);
+    await drag(...center(a), 0, 30);
+    await waitForGantt(gantt);
+    await expect.poll(() => [b.style.top, a.style.top]).toEqual(['0px', '30px']);
+  });
+
+  test('dragging diagonally moves between rows and in time', async () => {
+    const gantt = await fixture(props, steps);
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    const [a] = rowSteps(gantt);
+    await drag(...center(a), DAY_PX, 30);
+    await expect.poll(() => moves.length).toBe(1);
+    expectDetail(moves[0], { uid: '0', newUid: '1', start: '2020-04-06T00:00:00', end: '2020-04-11T00:00:00' });
+  });
+
+  test('movableStepsBetweenRows=false: vertical drag keeps the row', async () => {
+    const gantt = await fixture({ ...props, movableStepsBetweenRows: false }, steps);
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    const [a, b] = rowSteps(gantt);
+    await drag(...center(a), 0, 30);
+    await waitForGantt(gantt);
+    expect(moves).toHaveLength(1);
+    expectDetail(moves[0], { uid: '0', newUid: '0' });
+    expect(rowSteps(gantt)).toEqual([a, b]);
+    expect(a.style.top).toBe('0px');
+  });
+
+  test('posponedMoveDOMChanges: event is dispatched at once and the DOM is left to the handler', async () => {
+    const gantt = await fixture(props, steps);
+    gantt.posponedMoveDOMChanges = true;
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    const [a, b] = rowSteps(gantt);
+    await drag(...center(a), 0, 30);
+    expect(moves).toHaveLength(1);
+    expectDetail(moves[0], { uid: '0', newUid: '1' });
+    expect(rowSteps(gantt)).toEqual([a, b]);
+    expect(a.style.pointerEvents).toBe('none');
+  });
+});
+
+describe('resize', () => {
+  test('dragging the right edge resizes the end and dispatches ganttStepResize', async () => {
+    const gantt = await fixture(props, steps);
+    const resizes = collect<StepEventDetail>(gantt, 'ganttStepResize');
+    const moves = collect(gantt, 'ganttStepMove');
+    const step = rowSteps(gantt)[0];
+    const { right, y } = edges(step);
+    await drag(right - 3, y, DAY_PX, 0);
+    expect(moves).toHaveLength(0);
+    expect(resizes).toHaveLength(1);
+    expectDetail(resizes[0], { uid: '0', start: '2020-04-05T00:00:00', end: '2020-04-11T00:00:00', step });
+    expectWallNear(step.getAttribute('end')!, '2020-04-11T00:00:00');
+  });
+
+  test('dragging the left edge resizes the start', async () => {
+    const gantt = await fixture(props, steps);
+    const resizes = collect<StepEventDetail>(gantt, 'ganttStepResize');
+    const step = rowSteps(gantt)[0];
+    const { left, y } = edges(step);
+    await drag(left + 3, y, -2 * DAY_PX, 0);
+    expect(resizes).toHaveLength(1);
+    expectDetail(resizes[0], { start: '2020-04-03T00:00:00', end: '2020-04-10T00:00:00' });
+  });
+
+  test('resized step is rendered with the new width', async () => {
+    const gantt = await fixture(props, steps);
+    const step = rowSteps(gantt)[0];
+    const { right, y } = edges(step);
+    await drag(right - 3, y, 2 * DAY_PX, 0);
+    await waitForGantt(gantt);
+    expect(step.getBoundingClientRect().width).toBeCloseTo(7 * DAY_PX, 0);
+  });
+
+  test('step cannot be resized narrower than the resize handle', async () => {
+    const gantt = await fixture(props, steps);
+    const resizes = collect<StepEventDetail>(gantt, 'ganttStepResize');
+    const step = rowSteps(gantt)[0];
+    const { right, y } = edges(step);
+    await drag(right - 3, y, -10 * DAY_PX, 0);
+    expect(resizes).toHaveLength(1);
+    expect(step.getBoundingClientRect().width).toBeGreaterThanOrEqual(10);
+    expect(wallMs(resizes[0].end)).toBeGreaterThan(wallMs(resizes[0].start));
+  });
+
+  test('resizableSteps=false: dragging an edge moves the step', async () => {
+    const gantt = await fixture({ ...props, resizableSteps: false }, steps);
+    const resizes = collect(gantt, 'ganttStepResize');
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    const step = rowSteps(gantt)[0];
+    const { right, y } = edges(step);
+    await drag(right - 3, y, DAY_PX, 0);
+    expect(resizes).toHaveLength(0);
+    expectDetail(moves[0], { start: '2020-04-06T00:00:00', end: '2020-04-11T00:00:00' });
+  });
+
+  test('resizableSteps is synced to the steps (used by the resize handle CSS)', async () => {
+    const gantt = await fixture(props, steps);
+    expect(rowSteps(gantt).every((s) => s.hasAttribute('resizablesteps'))).toBe(true);
+    gantt.resizableSteps = false;
+    await gantt.updateComplete;
+    await frames(3);
+    await macrotask();
+    await expect.poll(() => rowSteps(gantt).some((s) => s.hasAttribute('resizablesteps'))).toBe(false);
+  });
+
+  test('step resizable=false: dragging an edge moves the step', async () => {
+    const gantt = await fixture(props, [{ attrs: { ...steps[0].attrs }, props: { resizable: false } }, steps[1]]);
+    const resizes = collect(gantt, 'ganttStepResize');
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    const step = rowSteps(gantt)[0];
+    const { left, y } = edges(step);
+    await drag(left + 3, y, DAY_PX, 0);
+    expect(resizes).toHaveLength(0);
+    expectDetail(moves[0], { start: '2020-04-06T00:00:00' });
+  });
+});
+
+describe('sub-steps', () => {
+  const withSubsteps = [
+    {
+      attrs: { start: '2020-04-01T00:00:00', end: '2020-04-11T00:00:00' },
+      substeps: [{ attrs: { start: '2020-04-03T00:00:00', end: '2020-04-05T00:00:00' } }],
+    },
+    steps[1],
+  ];
+
+  function substepOf(gantt: GanttElement): GanttStepElement {
+    return rowSteps(gantt)[0].querySelector('gantt-step-element') as GanttStepElement;
+  }
+
+  test('clicking a sub-step dispatches ganttStepClick for it', async () => {
+    const gantt = await fixture(props, withSubsteps);
+    const clicks = collect<StepEventDetail>(gantt, 'ganttStepClick');
+    const sub = substepOf(gantt);
+    await click(...center(sub));
+    expect(clicks).toHaveLength(1);
+    expectDetail(clicks[0], { uid: '0-0', start: '2020-04-03T00:00:00', end: '2020-04-05T00:00:00', step: sub });
+  });
+
+  // Note: newUid of a moved sub-step is the owner's uid, not the sub-step's own.
+  test('dragging a sub-step moves it within the owner', async () => {
+    const gantt = await fixture(props, withSubsteps);
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    const sub = substepOf(gantt);
+    await drag(...center(sub), 2 * DAY_PX, 0);
+    expect(moves).toHaveLength(1);
+    expectDetail(moves[0], { uid: '0-0', newUid: '0', start: '2020-04-05T00:00:00', end: '2020-04-07T00:00:00' });
+  });
+
+  test('dragging a sub-step down keeps it in its owner', async () => {
+    const gantt = await fixture(props, withSubsteps);
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    const sub = substepOf(gantt);
+    await drag(...center(sub), 0, 30);
+    await waitForGantt(gantt);
+    expect(moves).toHaveLength(1);
+    expectDetail(moves[0], { uid: '0-0' });
+    expect(sub.parentElement).toBe(rowSteps(gantt)[0]);
+  });
+
+  test('resizing a sub-step', async () => {
+    const gantt = await fixture(props, withSubsteps);
+    const resizes = collect<StepEventDetail>(gantt, 'ganttStepResize');
+    const sub = substepOf(gantt);
+    const { right, y } = edges(sub);
+    await drag(right - 3, y, DAY_PX, 0);
+    expect(resizes).toHaveLength(1);
+    expectDetail(resizes[0], { uid: '0-0', start: '2020-04-03T00:00:00', end: '2020-04-06T00:00:00' });
+  });
+
+  test('a step with sub-steps is not resizable from its edges', async () => {
+    const gantt = await fixture(props, withSubsteps);
+    const resizes = collect(gantt, 'ganttStepResize');
+    const owner = rowSteps(gantt)[0];
+    const { right, y } = edges(owner);
+    await drag(right - 3, y, DAY_PX, 0);
+    expect(resizes).toHaveLength(0);
+  });
+});
