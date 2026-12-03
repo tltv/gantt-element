@@ -1,6 +1,7 @@
 import { LitElement } from 'lit';
 import { property } from 'lit/decorators.js';
 import { toDate, format, formatInTimeZone } from 'date-fns-tz';
+import { DEFAULT_ZONE } from './util/ganttUtil';
 
 export class GanttStepBase extends LitElement {
 
@@ -36,9 +37,18 @@ export class GanttStepBase extends LitElement {
     connectedCallback() {
         super.connectedCallback();
         // Attributes may have been parsed before the element was attached to a gantt (zone unknown at that time).
+        this.refreshZone();
+    }
+
+    /*
+     * Re-parses start/end attributes in the gantt's current zone, if they were parsed in another zone.
+     * Only for dates that came from attributes; Date objects given directly as properties are kept as they are.
+     */
+    public refreshZone() {
+        const zone = this.getZone();
         GanttStepBase.DATE_ATTRIBUTES.forEach(name => {
             const parsed = this._parsedDates[name];
-            if (parsed && parsed.date === (this as any)[name] && parsed.zone !== this.getZone()) {
+            if (parsed && parsed.date === (this as any)[name] && parsed.zone !== zone) {
                 this.parseDateAttribute(name, this.getAttribute(name));
             }
         });
@@ -60,10 +70,17 @@ export class GanttStepBase extends LitElement {
         });
     }
 
-    /* Time zone of the owning gantt element, or undefined (browser's local time zone) when not inside a gantt. */
+    /*
+     * Time zone of the owning gantt element, or undefined (browser's local time zone) when not inside a gantt.
+     * The gantt may not be upgraded yet (e.g. steps are defined before the gantt when the page is parsed
+     * before the script runs), so fall back to its 'zone' attribute and then to the gantt's default zone.
+     */
     public getZone(): string {
         const gantt: any = this.closest('gantt-element');
-        return (gantt && gantt.zone) || undefined;
+        if (!gantt) {
+            return undefined;
+        }
+        return gantt.zone || gantt.getAttribute('zone') || DEFAULT_ZONE;
     }
 
     private parseDateAttribute(name: string, value: string) {

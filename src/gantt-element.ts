@@ -5,7 +5,7 @@ import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js
 import { GanttStepElement } from './gantt-step-element';
 import { GanttEventsBase } from './gantt-events-base';
 import { BackgroundGridMixin } from './css-background-grid-mixin';
-import {getElementHeightWithMargin} from "./util/ganttUtil";
+import {getElementHeightWithMargin, DEFAULT_ZONE} from "./util/ganttUtil";
 
 
 @customElement('gantt-element')
@@ -34,7 +34,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
   }) 
   public end: string;
   @property({ reflect: true}) 
-  public zone: string = "Europe/London";
+  public zone: string = DEFAULT_ZONE;
   @property({ reflect: true}) 
   public locale: string = "en-US";
   @property({ reflect: true}) firstDayOfWeek: number = 1; // sunday;
@@ -183,6 +183,10 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     || changedProperties.has('yearRowVisible')
     || changedProperties.has('monthRowVisible')) {
       this.timelineUpdated();
+    }
+    if (changedProperties.has('zone')) {
+      // re-interpret steps' start/end attributes in the new zone (also nested sub-steps)
+      this.querySelectorAll('gantt-step-element').forEach((step: any) => step.refreshZone && step.refreshZone());
     }
     else if (changedProperties.has('resizableSteps'))  {
       this._steps.forEach(step => step.refresh());

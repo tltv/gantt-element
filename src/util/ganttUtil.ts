@@ -44,3 +44,6 @@ function getMarginByComputedStyle(elem: HTMLElement): number {
     }
     return size;
 }
+
+/* Default time zone of the gantt (and its timeline) when the 'zone' property is not given. */
+export const DEFAULT_ZONE = "Europe/London";
