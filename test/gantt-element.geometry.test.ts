@@ -282,9 +282,7 @@ describe('background grid', () => {
     expect(scrollContainer(gantt).style.backgroundImage).toBe('none');
   });
 
-  // Known issue: backgroundGridEnabled has no Boolean type, so the attribute
-  // value "false" is a truthy string.
-  test.fails('backgroundgridenabled="false" attribute hides the grid', async () => {
+  test('backgroundgridenabled="false" attribute hides the grid', async () => {
     const gantt = await fixture(props, steps, { attrs: { backgroundgridenabled: 'false' } });
     expect(scrollContainer(gantt).style.backgroundImage).toBe('none');
   });

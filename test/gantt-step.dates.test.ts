@@ -142,9 +142,7 @@ describe('changing the gantt zone', () => {
     expect(rowSteps(gantt)[0].start.getTime()).toBe(start.getTime());
   });
 
-  // Known issue: the attribute is only reflected when start/end change, so it
-  // keeps the wall time of the old zone and no longer matches the property.
-  test.fails('re-reflects attributes of dates given as properties in the new zone', async () => {
+  test('re-reflects attributes of dates given as properties in the new zone', async () => {
     const start = new Date('2020-04-05T00:00:00Z');
     const gantt = await fixture({ ...day, zone: 'Europe/Helsinki' }, [{ props: { start, end: new Date('2020-04-10T00:00:00Z') } }]);
     gantt.zone = 'America/New_York';

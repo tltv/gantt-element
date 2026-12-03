@@ -1,6 +1,15 @@
 import { LitElement } from 'lit';
 import { property } from 'lit/decorators.js';
 
+/*
+ * Boolean attribute that can also be turned off with the value "false"
+ * (e.g. backgroundgridenabled="false"). Lit's Boolean type treats any
+ * present attribute as true.
+ */
+const booleanAttributeConverter = {
+    fromAttribute: (value: string | null): boolean => value !== null && value.toLowerCase() !== 'false',
+};
+
 type Constructor<T = object> = {
     new(...args: any[]): T;
     prototype: T;
@@ -21,8 +30,8 @@ export const BackgroundGridMixin = <T extends Constructor<LitElement>>(
 ): T & Constructor<BackgroundGridInterface> => {
     class BackgroundGridMixin extends base implements BackgroundGridInterface {
 
-        @property() backgroundGridEnabled = true;
-        @property() useAlwaysPxSizeInBackground = false;
+        @property({ converter: booleanAttributeConverter }) backgroundGridEnabled = true;
+        @property({ converter: booleanAttributeConverter }) useAlwaysPxSizeInBackground = false;
 
         _bgcontainer: HTMLElement;
 

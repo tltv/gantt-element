@@ -62,6 +62,8 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   resizingFromLeft: boolean;
   insideTapTimeWindow: boolean = true;
   touchStartTime: number;
+  private _lastTouchStartEvent: TouchEvent;
+  private _lastMouseDownEvent: MouseEvent;
   pendingMoveEvents: Array<CustomEvent> = [];
   /** true: DOM changes on move events (move metween rows) are postponed for client-server roudtrip. Default: false. 
    * When true, step.style.pointerEvents is set to = 'none' to avoid user interaction with the step until DOM structure 
@@ -72,6 +74,12 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   // additional element that appears when moving or resizing
   @query('#mv-el')
   moveElement: HTMLDivElement;
+
+  /** True when a move/resize has changed the pointer position since touchstart/mousedown. */
+  private hasMovedSinceCapture(): boolean {
+    return !!this.capturePoint && !!this.movePoint
+      && (this.capturePoint[0] !== this.movePoint[0] || this.capturePoint[1] !== this.movePoint[1]);
+  }
 
   private isInsideTouchTimeWindow(): boolean {
     return this.ignoreTouchTimeWindow > 0 && (Date.now() - this.touchStartTime) <= this.ignoreTouchTimeWindow;
@@ -91,9 +99,13 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   // touchstart is fired before mousedown
   public handleTouchStart(event: TouchEvent) {
     if (event.touches.length != 1) { return; }
-    if(this.touchStartTime === Date.now()) {
+    // Steps forward their touchstart asynchronously, after it has already bubbled to the gantt.
+    if (event === this._lastTouchStartEvent) {
       return;
     }
+    this._lastTouchStartEvent = event;
+    clearTimeout(this.touchStartTimeoutId);
+    clearTimeout(this.touchStartTapTimeoutId);
     clearTimeout(this.ignoreMouseEventsId);
     this.ignoreMouseEvents = true;
     this.touchStartTime = Date.now();
@@ -101,10 +113,11 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     if (event.target instanceof GanttStepElement) {
       this.setEventCapturePoint(event, <GanttStepElement>event.target);
       this.addEventListener('touchend', this._handleTouchEnd);
+      // Listen to touchmove at once to notice scrolling inside ignoreTouchTimeWindow.
+      this.addEventListener('touchmove', this._handleTouchMove);
       let self = this;
       this.touchStartTimeoutId = setTimeout(() => {
         this.touching = true;
-        self.addEventListener('touchmove', self._handleTouchMove);
         self.addEventListener('touchcancel', self._handleTouchCancel);
         self.updateMoveElementFor(self._eventTargetStep);
       }, this.ignoreTouchTimeWindow);
@@ -131,7 +144,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     } else {
       let self = this;
       this._doHandleTouchEnd(() => {
-        if (self.insideTapTimeWindow && (!(event.target instanceof GanttStepElement)
+        if (self.insideTapTimeWindow && !self.hasMovedSinceCapture() && (!(event.target instanceof GanttStepElement)
           || self._eventTargetStep === self.findStepByAnotherStepEvent(self._eventTargetStep, event))) {
             self._handleTap(event);
         } else if(!this.isInsideTouchTimeWindow()) {
@@ -165,9 +178,17 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
 
   private _handleTouchMove(event: TouchEvent) {
     if(this.isInsideTouchTimeWindow()) {
+      // Moving inside ignoreTouchTimeWindow is scrolling: end this touch.
+      // Over a step, let the browser scroll (step has touch-action: pan-y).
+      const overStep = !!this._eventTargetStep;
       this.touchStartTime = Date.now();
       this._doHandleTouchEnd(() => {});
-      event.preventDefault();
+      if (!overStep) {
+        event.preventDefault();
+      }
+      return;
+    }
+    if (!this.touching) {
       return;
     }
     if(this.handleMoveOrResize(event)) {
@@ -190,6 +211,11 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     if(this.ignoreMouseEvents) {
        return;
     }
+    // Steps forward their mousedown asynchronously, after it has already bubbled to the gantt.
+    if (event === this._lastMouseDownEvent) {
+      return;
+    }
+    this._lastMouseDownEvent = event;
     if (event.target instanceof GanttStepElement) {
       this.setEventCapturePoint(event, <GanttStepElement>event.target);
       this.addEventListener('mouseup', this._handleMouseUp);
@@ -252,8 +278,8 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     } else {
       this.dispatchEvent(new CustomEvent("ganttBackgroundClick", {
         detail: {
-          index: this.findStepIndexAt(GanttUtil.getPageY(event, this._container) - (this._container.offsetTop + this.offsetTop)),
-          date: formatInTimeZone(this._timeline.getDateForLeftPosition(GanttUtil.getPageX(event, this._container) - (this._container.offsetLeft + this.offsetLeft)), this.getTimeZone(), "yyyy-MM-dd'T'HH:mm:ss"),
+          index: this.findStepIndexAt(GanttUtil.getPageY(event, this._container) - this.getContainerPageTop()),
+          date: formatInTimeZone(this._timeline.getDateForLeftPosition(GanttUtil.getPageX(event, this._container) - this.getContainerPageLeft()), this.getTimeZone(), "yyyy-MM-dd'T'HH:mm:ss"),
           event: event
         }
       }));
@@ -429,10 +455,9 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
 
   private getStepOffsetLeft(step: GanttStepElement): number {
     if(step.substep) {
-      return this.offsetLeft + this.getContent().offsetLeft
-        + step.owner.offsetLeft + step.offsetLeft;
+      return this.getContainerPageLeft() + step.owner.offsetLeft + step.offsetLeft;
     }
-    return this.offsetLeft + this._container.offsetLeft + step.offsetLeft;
+    return this.getContainerPageLeft() + step.offsetLeft;
   }
 
   private moveStepHorizontally(step: GanttStepElement, deltax: number) {
@@ -484,7 +509,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     let y = GanttUtil.getPageY(event, this._container);
     let deltay: number = this.movableStepsBetweenRows ? y - this.capturePoint[1] : 0;
     return this.findStepElement(step, this.capturePointTopRelativeToContentPx,
-      (this.capturePointTopRelativeToContentPx + getElementHeightWithMargin(step)), y - (this._container.offsetTop + this.offsetTop),
+      (this.capturePointTopRelativeToContentPx + getElementHeightWithMargin(step)), y - this.getContainerPageTop(),
       deltay);
   }
 
@@ -496,15 +521,23 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
 
     let startDate: Date = step.start;
     let endDate: Date = step.end;
-    if((move && this.movableSteps) || (!move && this.resizableSteps)) {
+    // 'left' is set in px only when the step was actually moved or resized; otherwise
+    // it's positioned with CSS custom properties and the dates stay as they are.
+    const positionedByPointer: boolean = step.style.left.endsWith('px');
+    if(positionedByPointer && ((move && this.movableSteps) || (!move && this.resizableSteps))) {
       // calculate new start/end dates for moved/resized step
-      let left: number = parseInt(step.style.left, 10);
+      let left: number = parseFloat(step.style.left);
       if (step.substep) {
         left += step.owner.offsetLeft;
       }
       startDate = this._timeline.getDateForLeftPosition(left);
-      left += ElementUtil.getWidth(step);
-      endDate = this._timeline.getDateForLeftPosition(left);
+      if (move) {
+        // keep the duration; the rendered width is rounded by layout (e.g. 1/64 px in WebKit)
+        endDate = new Date(startDate.getTime() + (step.end.getTime() - step.start.getTime()));
+      } else {
+        left += ElementUtil.getWidth(step);
+        endDate = this._timeline.getDateForLeftPosition(left);
+      }
       step.start = startDate;
       step.end = endDate;
     }
@@ -616,15 +649,30 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     }
   }
 
+  /*
+   * Page coordinates of the scroll container's top-left corner. Event points
+   * are page coordinates (see GanttUtil.getPointForEvent), so they are made
+   * relative to the content with these. Bounding rect is used instead of
+   * offsetLeft/offsetTop, which are relative to the offset parent and miss
+   * positioned or scrolled ancestors.
+   */
+  private getContainerPageLeft(): number {
+    return this._container.getBoundingClientRect().left + window.scrollX;
+  }
+
+  private getContainerPageTop(): number {
+    return this._container.getBoundingClientRect().top + window.scrollY;
+  }
+
   private _getRelativeCapturePointY(): number {
-    return this.capturePoint[1] - (this._container.offsetTop + this.offsetTop);
+    return this.capturePoint[1] - this.getContainerPageTop();
   }
 
   private _getRelativeMovePointY(): number {
-    return this.movePoint[1] - (this._container.offsetTop + this.offsetTop);
+    return this.movePoint[1] - this.getContainerPageTop();
   }
 
   private _getRelativeMovePointX(): number {
-    return this.movePoint[0] - (this._container.offsetLeft + this.offsetLeft);
+    return this.movePoint[0] - this.getContainerPageLeft();
   }
 }

@@ -200,11 +200,9 @@ describe.runIf(canCreateTouchEvents())('touch', () => {
       expectWallNear(clicks[0].date, '2020-04-21T00:00:00');
     });
 
-    // Known issue: a long press released without moving throws "RangeError:
-    // Invalid time value" in the touchend handler and dispatches nothing. The
-    // step has no inline 'left' (it is positioned with a CSS custom property),
-    // so the new start date is calculated from parseInt('') = NaN.
-    test.fails('a long press without moving ends as a move to the same place', async () => {
+    // Used to throw "RangeError: Invalid time value": an unmoved step has no
+    // inline 'left', so the new date was calculated from parseInt('') = NaN.
+    test('a long press without moving ends as a move to the same place', async () => {
       const gantt = await fixture(props, steps);
       const clicks = collect(gantt, 'ganttStepClick');
       const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
@@ -306,17 +304,16 @@ describe.runIf(canCreateTouchEvents())('touch', () => {
       expectWallNear(moves[0].end, '2020-04-12T00:00:00');
     });
 
-    // Known issue: a drag released inside the tap window is reported as a tap
-    // (ganttStepClick) with unchanged dates, but the step stays rendered at
-    // the dragged position.
-    test.fails('drag after the ignore window but inside the tap window moves the step', async () => {
+    test('drag after the ignore window but inside the tap window moves the step', async () => {
       const gantt = await fixture(props, steps);
+      const clicks = collect(gantt, 'ganttStepClick');
       const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
       const finger = fingerOn(rowSteps(gantt)[0]);
       await finger.start();
       await sleep(TAP_HOLD);
       await finger.moveBy(DAY_PX, 0);
       await finger.end();
+      expect(clicks).toHaveLength(0);
       expect(moves).toHaveLength(1);
       expectWallNear(moves[0].start, '2020-04-06T00:00:00');
     });
@@ -345,10 +342,7 @@ describe.runIf(canCreateTouchEvents())('touch', () => {
       expect(clicks).toHaveLength(0);
     });
 
-    // Known issue: on a step, the touchmove listener is added only after the
-    // ignore window, so an early move is not seen as scrolling. Moves after
-    // the window still drag the step.
-    test.fails('on a step, moving within the ignore window is treated as scrolling', async () => {
+    test('on a step, moving within the ignore window is treated as scrolling', async () => {
       const gantt = await fixture(props, steps);
       const moves = collect(gantt, 'ganttStepMove');
       const step = rowSteps(gantt)[0];
@@ -361,6 +355,16 @@ describe.runIf(canCreateTouchEvents())('touch', () => {
       await finger.end();
       expect(moves).toHaveLength(0);
       expect(edges(step).left).toBeCloseTo(before.left, 0);
+      expect(gantt.touching).toBe(false);
+    });
+
+    test('on a step, an early move lets the browser scroll (not prevented)', async () => {
+      const gantt = await fixture(props, steps);
+      const finger = fingerOn(rowSteps(gantt)[0]);
+      await finger.start();
+      const event = await finger.moveBy(0, 10, 1);
+      expect(event.defaultPrevented).toBe(false);
+      await finger.end();
     });
 
     test('dragging down one row moves the step between rows', async () => {
@@ -534,10 +538,8 @@ describe.runIf(canCreateTouchEvents())('fast touch mode (ignoreTouchTimeWindow =
     await finger.end();
   });
 
-  // Known issue (see the same test in normal mode): a drag released inside
-  // the tap window is reported as a tap and the step stays at the dragged
-  // position. In fast touch mode every quick swipe over a step hits this.
-  test.fails('a quick drag released inside the tap window moves the step', async () => {
+  // Used to be reported as a tap, leaving the step at the dragged position.
+  test('a quick drag released inside the tap window moves the step', async () => {
     const gantt = await fastFixture();
     const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
     const finger = fingerOn(rowSteps(gantt)[0]);
