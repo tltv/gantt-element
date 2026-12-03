@@ -37,7 +37,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
   public zone: string = DEFAULT_ZONE;
   @property({ reflect: true}) 
   public locale: string = "en-US";
-  @property({ reflect: true}) firstDayOfWeek: number = 1; // sunday;
+  @property({ reflect: true, type: Number }) firstDayOfWeek: number = 1; // sunday;
   @property({ reflect: true, type: Boolean  }) twelveHourClock: boolean = false;
 
   @property({ type: Boolean }) monthRowVisible: boolean = true;

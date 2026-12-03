@@ -8,7 +8,6 @@
  * With width 1200 and 30 days, one day is exactly 40px and a row is 30px.
  */
 import { describe, expect, test } from 'vitest';
-import { server } from 'vitest/browser';
 import {
   APRIL_2020,
   Resolution,
@@ -57,8 +56,8 @@ function wallMs(wall: string): number {
  * early:
  * - positions map to dates 1 ms too early (see the known issue below), which
  *   the seconds-precision format turns into e.g. 23:59:59;
- * - end dates are calculated from the step's rendered width, and WebKit
- *   rounds layout to 1/64 px (about 34 s at 40 px per day).
+ * - resized end dates are calculated from the step's rendered width, and
+ *   WebKit rounds layout to 1/64 px (about 34 s at 40 px per day).
  */
 function expectDetail(detail: object, expected: Record<string, unknown>) {
   const actual = detail as Record<string, unknown>;
@@ -79,8 +78,6 @@ function expectWallNear(actual: string, expected: string, label = 'date') {
   expect(diff, `${label}: ${actual} should be ${expected}`).toBeLessThanOrEqual(60_000);
 }
 
-/** Known issue that only shows in WebKit: `test.fails` there, `test` elsewhere. */
-const failsInWebKit = server.browser === 'webkit' ? test.fails : test;
 
 function edges(el: Element) {
   const r = el.getBoundingClientRect();
@@ -140,12 +137,47 @@ describe('click', () => {
     expectDetail(clicks[0], { index: 0, date: '2020-04-02T06:00:00' });
   });
 
-  // Known issue: event coordinates are page coordinates, but the gantt's own
-  // position is taken from offsetLeft/offsetTop, which are relative to the
-  // offset parent. Inside a positioned ancestor that is not at the page
-  // origin, the clicked date is off by the ancestor's page offset.
-  test.fails('background click date is right inside a positioned, offset ancestor', async () => {
+  test('background click date is right inside a positioned, offset ancestor', async () => {
     const gantt = await fixture(props, steps, { containerStyle: 'position: relative; margin-left: 100px;' });
+    const clicks = collect<BackgroundClickDetail>(gantt, 'ganttBackgroundClick');
+    await click(...contentPoint(gantt, 2.5 * DAY_PX, 45));
+    expectDetail(clicks[0], { index: 1, date: '2020-04-03T12:00:00' });
+  });
+});
+
+describe('inside a positioned, offset and scrolled ancestor', () => {
+  const containerStyle = 'position: relative; margin: 60px 0 0 100px;';
+
+  test('resizing from the left edge is detected', async () => {
+    const gantt = await fixture(props, steps, { containerStyle });
+    const resizes = collect<StepEventDetail>(gantt, 'ganttStepResize');
+    const step = rowSteps(gantt)[0];
+    const { left, y } = edges(step);
+    await drag(left + 3, y, -DAY_PX, 0);
+    expect(resizes).toHaveLength(1);
+    expectDetail(resizes[0], { start: '2020-04-04T00:00:00', end: '2020-04-10T00:00:00' });
+  });
+
+  test('moving between rows finds the right row', async () => {
+    const gantt = await fixture(props, steps, { containerStyle });
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    await drag(...center(rowSteps(gantt)[0]), 0, 30);
+    await expect.poll(() => moves.length).toBe(1);
+    expectDetail(moves[0], { uid: '0', newUid: '1' });
+  });
+
+  test('background click inside a scrolled ancestor', async () => {
+    const outer = document.createElement('div');
+    outer.style.cssText = 'height: 300px; overflow: auto;';
+    outer.innerHTML = '<div style="height: 200px"></div>';
+    document.body.appendChild(outer);
+    const gantt = await fixture(props, steps);
+    outer.appendChild(gantt.parentElement!);
+    outer.insertAdjacentHTML('beforeend', '<div style="height: 400px"></div>');
+    await waitForGantt(gantt);
+    outer.scrollTop = 150;
+    await frames(2);
+    expect(outer.scrollTop).toBe(150);
     const clicks = collect<BackgroundClickDetail>(gantt, 'ganttBackgroundClick');
     await click(...contentPoint(gantt, 2.5 * DAY_PX, 45));
     expectDetail(clicks[0], { index: 1, date: '2020-04-03T12:00:00' });
@@ -201,10 +233,9 @@ describe('move', () => {
     expect(moves[0]).toMatchObject({ start: '2020-04-07T00:00:00', end: '2020-04-12T00:00:00' });
   });
 
-  // Known issue (WebKit): the moved step's end is calculated from its rendered
-  // width instead of keeping the duration, and WebKit's 1/64 px layout
-  // rounding makes the step about 34 s shorter after each move.
-  failsInWebKit('moving keeps the step duration', async () => {
+  // The end must not be calculated from the rendered width: WebKit rounds
+  // layout to 1/64 px, which made the step about 34 s shorter on each move.
+  test('moving keeps the step duration', async () => {
     const gantt = await fixture(props, steps);
     const step = rowSteps(gantt)[0];
     const duration = step.end.getTime() - step.start.getTime();

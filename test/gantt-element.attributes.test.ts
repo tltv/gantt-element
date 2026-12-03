@@ -93,10 +93,9 @@ describe('attributes', () => {
     expect(ready).toBe(1);
   });
 
-  // Known issue: firstDayOfWeek has no Number type, so an attribute value
-  // stays a string (and is passed to the timeline as a string).
-  test.fails('firstdayofweek attribute is converted to a number', async () => {
+  test('firstdayofweek attribute is converted to a number', async () => {
     const gantt = await fixture({ ...APRIL_2020 }, [], { attrs: { firstdayofweek: '3' } });
     expect(gantt.firstDayOfWeek).toBe(3);
+    expect(timelineOf(gantt).firstDayOfWeek).toBe(3);
   });
 });

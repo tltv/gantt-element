@@ -10,6 +10,7 @@
     "allowJs": true,
     "experimentalDecorators": true,
     "moduleResolution": "Node",
+    "skipLibCheck": true,
   },
   "include": ["src/**/*"]
 }

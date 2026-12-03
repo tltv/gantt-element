@@ -42,14 +42,19 @@ export class GanttStepBase extends LitElement {
 
     /*
      * Re-parses start/end attributes in the gantt's current zone, if they were parsed in another zone.
-     * Only for dates that came from attributes; Date objects given directly as properties are kept as they are.
+     * Date objects given directly as properties keep their instant; their attributes are reflected
+     * again as wall times in the current zone.
      */
     public refreshZone() {
         const zone = this.getZone();
         GanttStepBase.DATE_ATTRIBUTES.forEach(name => {
             const parsed = this._parsedDates[name];
-            if (parsed && parsed.date === (this as any)[name] && parsed.zone !== zone) {
-                this.parseDateAttribute(name, this.getAttribute(name));
+            if (parsed && parsed.date === (this as any)[name]) {
+                if (parsed.zone !== zone) {
+                    this.parseDateAttribute(name, this.getAttribute(name));
+                }
+            } else if (this.hasUpdated) {
+                this.reflectDateAttribute(name);
             }
         });
     }
