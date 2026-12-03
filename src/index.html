@@ -102,6 +102,26 @@
       </div>
     </div>
     <script>
+      // Dates in the markup above are relative to 2020-04-01. Shift them so that the range
+      // starts two weeks before today (in the gantt's time zone). Runs before the gantt
+      // script (deferred), so elements are created with the shifted dates.
+      const DEMO_BASE_DATE = "2020-04-01";
+      const DEMO_DAYS_BEFORE_TODAY = 14;
+      const demoToday = new Intl.DateTimeFormat("en-CA", {
+        timeZone: document.getElementById("gantt").getAttribute("zone") || "Europe/London"
+      }).format(new Date()); // yyyy-MM-dd
+      const demoShiftDays = (Date.parse(demoToday) - Date.parse(DEMO_BASE_DATE)) / (24 * 3600 * 1000) - DEMO_DAYS_BEFORE_TODAY;
+
+      /* Shifts the date part of "yyyy-MM-dd[THH:mm:ss]" by demoShiftDays, keeping the time part as is. */
+      function shiftDemoDate(value) {
+        const date = new Date(Date.parse(value.substring(0, 10)) + demoShiftDays * 24 * 3600 * 1000);
+        return date.toISOString().substring(0, 10) + value.substring(10);
+      }
+
+      [document.getElementById("gantt"), ...document.querySelectorAll("#gantt gantt-step-element")].forEach(el => {
+        ["start", "end"].forEach(name => el.setAttribute(name, shiftDemoDate(el.getAttribute(name))));
+      });
+
       document.getElementById("gantt").addEventListener("ganttBackgroundClick", function(event) {
         console.log(`Gantt clicked at index: ${event.detail.index}  date: ${event.detail.date}`);
       });
@@ -142,7 +162,7 @@
       });
 
       function addNewStep() {
-        document.getElementById("gantt").insertAdjacentHTML("beforeend", `<gantt-step-element caption="New Step" start="2020-04-07T00:00:00" end="2020-04-11T00:00:00"></gantt-step-element>`);
+        document.getElementById("gantt").insertAdjacentHTML("beforeend", `<gantt-step-element caption="New Step" start="${shiftDemoDate("2020-04-07T00:00:00")}" end="${shiftDemoDate("2020-04-11T00:00:00")}"></gantt-step-element>`);
         document.getElementById("left-content").style.height = "calc(" + document.getElementById("left-content").style.height + " + 30px)";
       }
 
@@ -170,14 +190,6 @@
       function onCurrentTimeChange() {
         let gantt = document.getElementById("gantt");
         let visible = document.getElementById("ganttcurrenttime").checked;
-        if (visible) {
-          let now = new Date();
-          let today = now.toISOString().substring(0, 10);
-          if (today < gantt.start.substring(0, 10) || today > gantt.end.substring(0, 10)) {
-            gantt.start = new Date(now.getTime() - 14 * 24 * 3600 * 1000).toISOString().substring(0, 10);
-            gantt.end = new Date(now.getTime() + 50 * 24 * 3600 * 1000).toISOString().substring(0, 10);
-          }
-        }
         gantt.currentTimeVisible = visible;
       }
 
