@@ -43,6 +43,12 @@
       #left-scroller {
         flex: 1;
         overflow-y: auto;
+        /* Scrolls with the gantt (registerScrollElement), which shows the scroll bar. */
+        scrollbar-width: none;
+      }
+
+      #left-scroller::-webkit-scrollbar {
+        display: none;
       }
 
       gantt-element {
