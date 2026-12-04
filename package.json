@@ -2,8 +2,26 @@
   "name": "tltv-gantt-element",
   "version": "1.0.36",
   "description": "Gantt web component",
-  "main": "gantt-element.js",
-  "module": "gantt-element.js",
+  "type": "module",
+  "main": "./dist/src/gantt-element.js",
+  "module": "./dist/src/gantt-element.js",
+  "types": "./dist/src/gantt-element.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/gantt-element.d.ts",
+      "default": "./dist/src/gantt-element.js"
+    },
+    "./dist/src/*": "./dist/src/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/src",
+    "src"
+  ],
+  "sideEffects": [
+    "./dist/src/gantt-element.js",
+    "./dist/src/gantt-step-element.js"
+  ],
   "dependencies": {
     "@types/resize-observer-browser": "^0.1.5",
     "date-fns": "^4.1.0",
@@ -13,26 +31,18 @@
   },
   "devDependencies": {
     "@vitest/browser-playwright": "^5.1.2",
-    "clean-webpack-plugin": "^4.0.0",
-    "express": "^4.18.2",
-    "html-webpack-plugin": "^5.5.3",
     "playwright": "^1.65.2",
-    "ts-loader": "^9.4.4",
     "typescript": "^5.1.6",
     "vite": "^8.4.1",
-    "vitest": "^5.1.2",
-    "webpack": "^5.88.2",
-    "webpack-cli": "^5.1.4",
-    "webpack-dev-middleware": "^6.1.1",
-    "webpack-dev-server": "^4.15.1"
+    "vitest": "^5.1.2"
   },
   "scripts": {
+    "start": "vite --open",
+    "build": "tsc -p tsconfig.json",
+    "prebuild": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
+    "watch": "tsc -p tsconfig.json --watch",
+    "prepack": "npm run build",
     "test": "vitest run",
-    "watch": "webpack --watch",
-    "start": "webpack-dev-server --open",
-    "server": "node server.js",
-    "build": "webpack",
-    "tsc": "tsc",
     "test:watch": "vitest",
     "test:quick": "vitest run --project chromium-helsinki",
     "test:visual": "vitest --mode visual --project chromium-helsinki",

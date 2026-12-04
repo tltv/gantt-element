@@ -1,7 +1,7 @@
 import { LitElement } from 'lit';
 import { property } from 'lit/decorators.js';
 import { query } from 'lit-element/decorators.js';
-import { GanttElement } from './gantt-element';
+import { GanttElement } from './gantt-element.js';
 
 type Constructor<T = object> = {
     new(...args: any[]): T;

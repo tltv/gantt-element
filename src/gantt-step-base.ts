@@ -1,7 +1,7 @@
 import { LitElement } from 'lit';
 import { property } from 'lit/decorators.js';
 import { toDate, format, formatInTimeZone } from 'date-fns-tz';
-import { DEFAULT_ZONE } from './util/ganttUtil';
+import { DEFAULT_ZONE } from './util/ganttUtil.js';
 
 export class GanttStepBase extends LitElement {
 
