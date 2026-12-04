@@ -17,6 +17,7 @@ project follows [Semantic Versioning](https://semver.org/).
 
 - `debug` attribute and property.
 - TypeScript: `document.querySelector('gantt-element')` returns a `GanttElement`.
+- API reference in the README.
 
 ### Fixed
 

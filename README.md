@@ -43,6 +43,86 @@ The package is published as ES modules with TypeScript declarations in
 `dist/src`. Modules can also be imported directly, e.g.
 `tltv-gantt-element/dist/src/gantt-element.js`.
 
+## API
+
+The attributes, properties, methods and events below are the public API.
+Other members of the elements are internal.
+
+### `<gantt-element>`
+
+Attributes and properties:
+
+| Attribute | Property | Description |
+| --- | --- | --- |
+| `resolution` | `resolution` | `Hour`, `Day` (default), `Week`, `Month` or `Year`. |
+| `start` | `start` | Inclusive start of the range, e.g. `2020-04-01` (or `2020-04-01T08` for `Hour`). |
+| `end` | `end` | Inclusive end of the range, same format as the start. |
+| `zone` | `zone` | IANA time zone of the timeline and the step dates. Default `Europe/London`. |
+| `locale` | `locale` | Locale for the timeline. Default `en-US`. |
+| `firstdayofweek` | `firstDayOfWeek` | First day of the week, `1` (Sunday, default) to `7` (Saturday). |
+| `twelvehourclock` | `twelveHourClock` | Show hours in 12 hour format. |
+| `currenttimevisible` | `currentTimeVisible` | Highlight the current day in the timeline and show the current time as a line. |
+| | `yearRowVisible`, `monthRowVisible` | Show the year and month rows of the timeline (default `true`). |
+| | `movableSteps` | Steps can be moved in time (default `true`). |
+| | `resizableSteps` | Steps can be resized (default `true`). |
+| | `movableStepsBetweenRows` | Steps can be moved to another row (default `true`). |
+| `backgroundgridenabled` | `backgroundGridEnabled` | Show the background grid (default). Hide with `backgroundgridenabled="false"`. |
+| `usealwayspxsizeinbackground` | `useAlwaysPxSizeInBackground` | Size the background grid in pixels also when the timeline fits (default `false`). |
+| `debug` | `debug` | Log diagnostic messages of the gantt and its steps to the browser console. |
+| | `monthNames`, `weekdayNames` | Custom month (January first) and weekday (Sunday first) names for the timeline. |
+| | `ignoreTouchTimeWindow` | Milliseconds a touch on a step must be held before it moves or resizes the step; moving sooner scrolls. Default `200`; `0` moves the step at once (fast touch mode). |
+| | `tapTimeWindow` | Maximum touch length in milliseconds that counts as a tap. Default `400`. |
+| | `posponedMoveDOMChanges` | When `true`, a step moved to another row is not moved in the DOM; the `ganttStepMove` handler does it (and sets the step's `pointer-events` back to `auto`). Default `false`. |
+| `touching` | `touching` | Read only: `true` while a touch on the gantt is active. |
+
+Methods and read-only properties:
+
+| Member | Description |
+| --- | --- |
+| `updateSize()` | Recalculates the layout, e.g. after the size of the gantt changed in a way it can't observe itself. |
+| `registerScrollElement(element)` | Keeps the vertical scroll position of `element` (e.g. a grid of step captions next to the gantt) and the gantt in sync. `null` removes it. |
+| `getTimeline()` | Promise of the `<timeline-element>` inside the gantt. |
+| `getSteps()` | The top-level steps in row order. |
+| `isContentOverflowingHorizontally()`, `isContentOverflowingVertically()` | Whether the content scrolls horizontally or vertically. |
+| `scrollbarWidth` | Width of the browser's scroll bar in pixels. |
+
+Events (dates are wall times `yyyy-MM-ddTHH:mm:ss` in the gantt's time zone):
+
+| Event | `detail` |
+| --- | --- |
+| `ganttStepClick` | `{ uid, start, end, step, event }` for a clicked or tapped step. |
+| `ganttBackgroundClick` | `{ index, date, event }`: row index (`null` below the rows) and date of the clicked point. |
+| `ganttStepMove` | `{ uid, newUid, start, end, step, event }`; `newUid` is the step whose row the step was moved to. |
+| `ganttStepResize` | `{ uid, start, end, step, event }`. |
+| `gantt-element-ready` | After the first render. |
+
+CSS custom properties:
+
+| Property | Default | Description |
+| --- | --- | --- |
+| `--gantt-element-width` | `100%` | Width of the gantt. |
+| `--gantt-element-height` | `auto` | Height of the gantt. With a fixed height the content scrolls vertically. |
+| `--grid-line-color` | `#eee` | Color of the background grid lines. |
+| `--gantt-current-time-color` | `#e53935` | Color of the current time line. |
+
+The default slot takes the steps, one row each.
+
+### `<gantt-step-element>`
+
+| Attribute | Property | Description |
+| --- | --- | --- |
+| `start`, `end` | `start`, `end` | Inclusive start and end. Attributes are wall times `yyyy-MM-ddTHH:mm:ss` in the gantt's time zone; properties are `Date` objects. |
+| `caption` | `caption` | Text shown in the step. |
+| `backgroundcolor` | `backgroundColor` | Background color. Default `#fff`. |
+| `uid` | `uid` | Unique id used in event details. Defaults to the row position; sub-steps get `<owner uid>-<position>`. |
+| `stepheight` | `stepHeight` | Height of the step. Default `30px`. |
+| | `movable`, `resizable` | The step can be moved or resized (default `true`), if the gantt allows it. |
+
+A step inside another step is a sub-step, positioned within its owner. Slots:
+the default slot takes sub-steps or other content, `step-content` additional
+content such as a progress bar. The caption can be styled with the
+`step-label` part.
+
 ## Development
 
 ```sh
