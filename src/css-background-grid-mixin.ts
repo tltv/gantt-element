@@ -1,4 +1,5 @@
 import { LitElement } from 'lit';
+import { Constructor } from './util/mixin.js';
 import { property } from 'lit/decorators.js';
 
 /*
@@ -10,10 +11,6 @@ const booleanAttributeConverter = {
     fromAttribute: (value: string | null): boolean => value !== null && value.toLowerCase() !== 'false',
 };
 
-type Constructor<T = object> = {
-    new(...args: any[]): T;
-    prototype: T;
-};
 
 export interface BackgroundGridInterface {
     backgroundGridEnabled: boolean;
@@ -25,9 +22,7 @@ export interface BackgroundGridInterface {
     setBackgroundPosition(offsetX: string, offsetY: string, posXPx: number, posYPx: number): void;
 }
 
-export const BackgroundGridMixin = <T extends Constructor<LitElement>>(
-    base: T
-): T & Constructor<BackgroundGridInterface> => {
+export const BackgroundGridMixin = <T extends Constructor<LitElement>>(base: T) => {
     class BackgroundGridMixin extends base implements BackgroundGridInterface {
 
         @property({ converter: booleanAttributeConverter }) backgroundGridEnabled = true;
@@ -55,5 +50,5 @@ export const BackgroundGridMixin = <T extends Constructor<LitElement>>(
             this._bgcontainer.style.setProperty("background-position", offsetX + " " + offsetY);
         }
     }
-    return BackgroundGridMixin;
+    return BackgroundGridMixin as Constructor<BackgroundGridInterface> & T;
 };

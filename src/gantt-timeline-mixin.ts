@@ -1,12 +1,9 @@
 import { LitElement } from 'lit';
+import { Constructor } from './util/mixin.js';
 import { query } from 'lit/decorators.js';
 import { TimelineElement } from 'tltv-timeline-element/dist/src/timeline-element.js';
 import { whenReady } from './util/ganttUtil.js';
 
-type Constructor<T = object> = {
-    new(...args: any[]): T;
-    prototype: T;
-};
 
 export interface GanttTimelineInterface {
     _timeline: TimelineElement;
@@ -15,9 +12,7 @@ export interface GanttTimelineInterface {
     getTimeZone(): string;
 }
 
-export const GanttTimelineMixin = <T extends Constructor<LitElement>>(
-    base: T
-): T & Constructor<GanttTimelineInterface> => {
+export const GanttTimelineMixin = <T extends Constructor<LitElement>>(base: T) => {
     class GanttTimelineMixin extends base implements GanttTimelineInterface {
 
         @query('#timeline')
@@ -32,5 +27,5 @@ export const GanttTimelineMixin = <T extends Constructor<LitElement>>(
             return this._timeline.getAttribute("timezone");
         }
     }
-    return GanttTimelineMixin;
+    return GanttTimelineMixin as Constructor<GanttTimelineInterface> & T;
 };

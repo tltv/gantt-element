@@ -1,28 +1,23 @@
 import { LitElement } from 'lit';
+import { Constructor } from './util/mixin.js';
 import { query } from 'lit/decorators.js';
 
-type Constructor<T = object> = {
-    new(...args: any[]): T;
-    prototype: T;
-};
 
 export interface GanttScrollerInterface {
     _container: HTMLDivElement;
     registerScrollElement(scrollElement: HTMLElement): void;
 }
 
-export const GanttScrollerMixin = <T extends Constructor<LitElement>>(
-    base: T
-): T & Constructor<GanttScrollerInterface> => {
+export const GanttScrollerMixin = <T extends Constructor<LitElement>>(base: T) => {
     class GanttScrollerMixin extends base implements GanttScrollerInterface {
 
         @query('#container') _container: HTMLDivElement;
 
         _scrollElement: HTMLElement;
-        _handleScrollElementScroll: (this: HTMLElement, ev: Event) => any;
-        _handleContainerScroll: (this: HTMLElement, ev: Event) => any;
-        _pauseScrollElementScroll: any;
-        _pauseContainerScroll: any;
+        _handleScrollElementScroll: () => void;
+        _handleContainerScroll: () => void;
+        _pauseScrollElementScroll: ReturnType<typeof setTimeout>;
+        _pauseContainerScroll: ReturnType<typeof setTimeout>;
 
         /**
          * Register additional scroll event handler to the given element. scrollTop from gantt container will be delegated
@@ -39,42 +34,38 @@ export const GanttScrollerMixin = <T extends Constructor<LitElement>>(
                 return;
             }
             this._scrollElement = scrollElement;
-            const self = this;
             this.updateComplete.then(() => {
-                const container = self._container;
-                self._handleScrollElementScroll = () => self._onHandleScrollElementScroll(self);
-                self._handleContainerScroll = () => self._onHandleContainerScroll(self);
-                scrollElement.addEventListener('scroll', self._handleScrollElementScroll);
-                container.addEventListener('scroll', self._handleContainerScroll);
+                this._handleScrollElementScroll = () => this._onHandleScrollElementScroll();
+                this._handleContainerScroll = () => this._onHandleContainerScroll();
+                scrollElement.addEventListener('scroll', this._handleScrollElementScroll);
+                this._container.addEventListener('scroll', this._handleContainerScroll);
             });
         }
 
-        _onHandleScrollElementScroll(ganttElement: GanttScrollerMixin) {
-            const self = this;
-            clearTimeout(self._pauseContainerScroll);
-            if(ganttElement._scrollElement.scrollTop == ganttElement._container.scrollTop) {
+        _onHandleScrollElementScroll() {
+            clearTimeout(this._pauseContainerScroll);
+            if(this._scrollElement.scrollTop == this._container.scrollTop) {
                 return;
             }
-            self._container.removeEventListener('scroll', self._handleContainerScroll);
+            this._container.removeEventListener('scroll', this._handleContainerScroll);
             requestAnimationFrame(() => {
-                ganttElement._container.scrollTop = ganttElement._scrollElement.scrollTop > 0 ? ganttElement._scrollElement.scrollTop : 0;
+                this._container.scrollTop = this._scrollElement.scrollTop > 0 ? this._scrollElement.scrollTop : 0;
             });
-            self._pauseContainerScroll = setTimeout(() => self._container.addEventListener('scroll', self._handleContainerScroll), 50);
+            this._pauseContainerScroll = setTimeout(() => this._container.addEventListener('scroll', this._handleContainerScroll), 50);
         }
 
-        _onHandleContainerScroll(ganttElement: GanttScrollerMixin) {
-            const self = this;
-            clearTimeout(self._pauseScrollElementScroll);
-            if(ganttElement._scrollElement.scrollTop == ganttElement._container.scrollTop) {
+        _onHandleContainerScroll() {
+            clearTimeout(this._pauseScrollElementScroll);
+            if(this._scrollElement.scrollTop == this._container.scrollTop) {
                 return;
             }
-            self._scrollElement.removeEventListener('scroll', self._handleScrollElementScroll);
+            this._scrollElement.removeEventListener('scroll', this._handleScrollElementScroll);
             requestAnimationFrame(() => {
-                ganttElement._scrollElement.scrollTop = ganttElement._container.scrollTop > 0 ? ganttElement._container.scrollTop : 0;
+                this._scrollElement.scrollTop = this._container.scrollTop > 0 ? this._container.scrollTop : 0;
             });
-            self._pauseScrollElementScroll = setTimeout(() => self._scrollElement.addEventListener('scroll', self._handleScrollElementScroll), 50);
+            this._pauseScrollElementScroll = setTimeout(() => this._scrollElement.addEventListener('scroll', this._handleScrollElementScroll), 50);
         }
    
     }
-    return GanttScrollerMixin;
+    return GanttScrollerMixin as Constructor<GanttScrollerInterface> & T;
 };

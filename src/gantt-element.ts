@@ -1,4 +1,4 @@
-import { html, css } from 'lit';
+import { html, css, PropertyValues } from 'lit';
 import {property, customElement} from 'lit/decorators.js';
 import { Resolution } from 'tltv-timeline-element/dist/src/model/Resolution.js';
 import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js';
@@ -37,12 +37,8 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
   @property({ 
     reflect: true,
     converter: {
-      fromAttribute: (value: string, type) => { 
-        return <any>Resolution[<any>value];
-      },
-      toAttribute: (value: Resolution, type) => { 
-        return <any>Resolution[value];
-      }
+      fromAttribute: (value: string | null) => Resolution[value as keyof typeof Resolution],
+      toAttribute: (value: Resolution) => Resolution[value],
     }
   }) 
   public resolution: Resolution = Resolution.Day;
@@ -179,7 +175,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     super();
   }
 
-  firstUpdated(changedProperties: any) {
+  firstUpdated(changedProperties: PropertyValues) {
     this.scrollbarWidth = this.calculateScrollbarWidth();
     this.initGrid(this._container, this._content);
     super.firstUpdated(changedProperties);
@@ -189,7 +185,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     this.dispatchEvent(new Event('gantt-element-ready'));
   }
 
-  updated(changedProperties: any) {
+  updated(changedProperties: PropertyValues) {
     if (changedProperties.has('resolution') 
     || changedProperties.has('start') 
     || changedProperties.has('end')
@@ -200,7 +196,8 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     }
     if (changedProperties.has('zone')) {
       // re-interpret steps' start/end attributes in the new zone (also nested sub-steps)
-      this.querySelectorAll('gantt-step-element').forEach((step: any) => step.refreshZone && step.refreshZone());
+      // Steps that aren't upgraded yet have no refreshZone(); they read the zone when connected.
+      this.querySelectorAll('gantt-step-element').forEach((step) => step.refreshZone?.());
     }
     else if (changedProperties.has('resizableSteps'))  {
       this._steps.forEach(step => step.refresh());
@@ -239,13 +236,12 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
   }
 
   public updateSize() {
-    const self = this;
     this.getTimeline().then(timeline => {
       timeline.updateWidths();
-      self.updateGanttContainerStyle();
-      self.updateContainerStyle();
-      self.updateContentWidth();
-      self.updateCurrentTimeIndicator();
+      this.updateGanttContainerStyle();
+      this.updateContainerStyle();
+      this.updateContentWidth();
+      this.updateCurrentTimeIndicator();
     })
   }
 

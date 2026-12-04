@@ -18,9 +18,6 @@ export default tseslint.config(
     rules: {
       // Callback/override parameters must match their signatures even when unused.
       '@typescript-eslint/no-unused-vars': ['error', { args: 'none' }],
-      // Legacy patterns to clean up with stricter TypeScript and the template refactoring.
-      '@typescript-eslint/no-explicit-any': 'warn',
-      '@typescript-eslint/no-this-alias': 'warn',
     },
   },
   {

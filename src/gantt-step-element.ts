@@ -1,4 +1,4 @@
-import { html, css } from 'lit';
+import { html, css, PropertyValues } from 'lit';
 import { customElement } from 'lit/decorators.js';
 import { GanttElement } from './gantt-element.js';
 import { GanttSubStepsBase } from './gantt-substeps-base.js';
@@ -109,7 +109,7 @@ export class GanttStepElement extends GanttSubStepsBase {
         super();
     }
 
-    firstUpdated(changedProperties: any) {
+    firstUpdated(changedProperties: PropertyValues) {
         super.firstUpdated(changedProperties);
         // The 'step' class is part of the element's styling API (e.g. :host(.step.invalid)).
         // eslint-disable-next-line wc/no-self-class
@@ -131,7 +131,7 @@ export class GanttStepElement extends GanttSubStepsBase {
         `;
     }
 
-    update(changedProperties: any) {
+    update(changedProperties: PropertyValues) {
         if (changedProperties.has("start") || changedProperties.has("end")) {
             this.recalculateLeft();
             this.recalculateWidth();

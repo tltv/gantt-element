@@ -1,3 +1,4 @@
+import { PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { GanttStepElement } from './gantt-step-element.js';
 import { GanttStepBase } from './gantt-step-base.js';
@@ -17,7 +18,7 @@ export class GanttSubStepsBase extends GanttStepBase {
         super();
     }
 
-    firstUpdated(changedProperties: any) {
+    firstUpdated(changedProperties: PropertyValues) {
         super.firstUpdated(changedProperties);
         this._setupForSubStep();
     }
