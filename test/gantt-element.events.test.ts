@@ -402,12 +402,48 @@ describe('resize', () => {
 
   test('resizableSteps is synced to the steps (used by the resize handle CSS)', async () => {
     const gantt = await fixture(props, steps);
-    expect(rowSteps(gantt).every((s) => s.hasAttribute('resizablesteps'))).toBe(true);
+    expect(rowSteps(gantt).every((s) => s.getAttribute('resizablesteps') === '')).toBe(true);
     gantt.resizableSteps = false;
     await gantt.updateComplete;
     await frames(3);
     await macrotask();
-    await expect.poll(() => rowSteps(gantt).some((s) => s.hasAttribute('resizablesteps'))).toBe(false);
+    await expect.poll(() => rowSteps(gantt).every((s) => s.getAttribute('resizablesteps') === 'false')).toBe(true);
+  });
+
+  /** Content of the step's resize handle pseudo element ('none' when there is no handle). */
+  function resizeHandle(step: GanttStepElement): string {
+    return getComputedStyle(step, '::before').content;
+  }
+
+  test('steps show resize handles when resizable', async () => {
+    const gantt = await fixture(props, steps);
+    expect(resizeHandle(rowSteps(gantt)[0])).not.toBe('none');
+  });
+
+  test('step resizable="false" hides its resize handles and disables resizing', async () => {
+    const gantt = await fixture(props, [{ attrs: { ...steps[0].attrs, resizable: 'false' } }, steps[1]]);
+    const resizes = collect(gantt, 'ganttStepResize');
+    const step = rowSteps(gantt)[0];
+    expect(step.resizable).toBe(false);
+    expect(resizeHandle(step)).toBe('none');
+    const { right, y } = edges(step);
+    await drag(right - 3, y, DAY_PX, 0);
+    expect(resizes).toHaveLength(0);
+  });
+
+  test('gantt resizablesteps="false" hides resize handles', async () => {
+    const gantt = await fixture(props, steps, { attrs: { resizablesteps: 'false' } });
+    expect(gantt.resizableSteps).toBe(false);
+    await expect.poll(() => resizeHandle(rowSteps(gantt)[0])).toBe('none');
+  });
+
+  test('step movable="false" is not moved', async () => {
+    const gantt = await fixture(props, [{ attrs: { ...steps[0].attrs, movable: 'false' } }, steps[1]]);
+    const moves = collect(gantt, 'ganttStepMove');
+    const step = rowSteps(gantt)[0];
+    expect(step.movable).toBe(false);
+    await drag(...center(step), 2 * DAY_PX, 0);
+    expect(moves).toHaveLength(0);
   });
 
   test('step resizable=false: dragging an edge moves the step', async () => {

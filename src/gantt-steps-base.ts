@@ -7,44 +7,40 @@ import 'tltv-timeline-element/dist/src/timeline-element.js';
 import { GanttScrollerMixin } from './gantt-scroller-mixin.js';
 import {getElementHeightWithMargin, logDebug} from "./util/ganttUtil.js";
 
+/** Public step access of the gantt. */
 export interface GanttStepsInterface {
-    _steps: Array<GanttStepElement>;
-    _ganttContainer: HTMLDivElement;
-    _content: HTMLDivElement;
-    getContentWidth(): number;
-    getContent(): HTMLDivElement;
-    handleSlotchange(e: Event): void;
-    findStepElement(startFromStep: GanttStepElement, startTopY: number, startBottomY: number, newY: number, deltay: number): GanttStepElement;
+    getSteps(): Array<GanttStepElement>;
 }
 
 export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements GanttStepsInterface {
 
-    _steps: Array<GanttStepElement> = [];
+    protected _steps: Array<GanttStepElement> = [];
     
-    @query('#gantt-container') _ganttContainer: HTMLDivElement;
-    @query('#content') _content: HTMLDivElement;
+    @query('#gantt-container') protected _ganttContainer: HTMLDivElement;
+    @query('#content') protected _content: HTMLDivElement;
 
-    public getContentWidth() {
+    /** @internal */
+    getContentWidth() {
         return ElementUtil.getWidth(this.getContent());
     }
 
-    public getContentHeight() {
+    protected getContentHeight() {
         return ElementUtil.getHeight(this.getContent());
     }
 
-    public getContent() {
+    protected getContent() {
         return this._content;
     }
 
     /** Returns offset top in pixels relative to content top edge. */
-    getOffsetTopContentElement(element: HTMLElement): number {
+    protected getOffsetTopContentElement(element: HTMLElement): number {
         if(element instanceof GanttSubStepsBase && element.substep) {
             return this.getOffsetTop(element.owner);
         }
         return this.getOffsetTop(element);
     }
 
-    getOffsetTop(element: HTMLElement): number {
+    protected getOffsetTop(element: HTMLElement): number {
         if ((element instanceof GanttSubStepsBase && element.substep) || element.offsetParent === this._content) {
             return element.offsetTop;
         } else if (element.offsetParent === this) {
@@ -56,14 +52,14 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
     }
 
     /** Returns offset left in pixels relative to content left edge. */
-    getOffsetLeftContentElement(element: HTMLElement): number {
+    protected getOffsetLeftContentElement(element: HTMLElement): number {
         if(element instanceof GanttSubStepsBase && element.substep) {
             return this.getOffsetLeft(element.owner);
         }
         return this.getOffsetLeft(element);
     }
 
-    getOffsetLeft(element: HTMLElement): number {
+    protected getOffsetLeft(element: HTMLElement): number {
         if ((element instanceof GanttSubStepsBase && element.substep) || element.offsetParent === this._content) {
             return element.offsetLeft;
         } else if (element.offsetParent === this) {
@@ -74,7 +70,7 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
         }
     }
 
-    handleSlotchange(e: Event) {
+    protected handleSlotchange(e: Event) {
         const slot: HTMLSlotElement = <HTMLSlotElement>e.target;
         this._steps = slot.assignedElements({ flatten: true }).map(element => <GanttStepElement>element);
         this._steps.forEach((step, index) => step.position = index);
@@ -82,7 +78,7 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
         logDebug(this, `GanttElement.handleSlotchange ended with ${this._steps.length} step(s)`);
     }
 
-    findStepIndexAt(topY: number): number {
+    protected findStepIndexAt(topY: number): number {
         let step: GanttStepElement;
         for (let index = 0; index < this._steps.length; index++) {
             step = this._steps[index];
@@ -110,7 +106,7 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
     * @return Step element at y-axis position. May be same element as given
     *         startFromBar element.
     */
-    findStepElement(startFromStep: GanttStepElement, startTopY: number, startBottomY: number, newY: number, deltay: number): GanttStepElement {
+    protected findStepElement(startFromStep: GanttStepElement, startTopY: number, startBottomY: number, newY: number, deltay: number): GanttStepElement {
         const substep: boolean = startFromStep.substep;
         if (substep) {
             startFromStep = startFromStep.owner;
@@ -149,6 +145,7 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
         return v >= includeMin && v <= includeMax;
     }
 
+    /** The top-level steps in row order. */
     public getSteps(): Array<GanttStepElement> {
         return this._steps;
     }

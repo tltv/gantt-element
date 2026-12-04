@@ -5,17 +5,14 @@ import * as GanttUtil from './util/ganttUtil.js';
 import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js';
 import { GanttStepsBase } from './gantt-steps-base.js';
 import { formatDateTime, getElementHeightWithMargin, logDebug } from './util/ganttUtil.js';
+import { trueUnlessFalse } from './util/converters.js';
 
+/** Public step interaction options of the gantt. */
 export interface GanttEventsInterface {
   movableSteps: boolean;
-  resizableSteps: boolean
+  resizableSteps: boolean;
   movableStepsBetweenRows: boolean;
-  touching: boolean;
-  moveElement: HTMLDivElement;
-  pendingMoveEvents: Array<CustomEvent>;
-  firePendingMoveEvents(): void;
-  handleTouchStart(event: TouchEvent): void;
-  handleMouseDown(event: MouseEvent): void;
+  readonly touching: boolean;
 }
 
 declare global {
@@ -24,9 +21,13 @@ declare global {
 
 export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implements GanttEventsInterface {
 
-  @property({ reflect: true, type: Boolean }) movableSteps: boolean = true;
-  @property({ reflect: true, type: Boolean }) resizableSteps: boolean = true;
-  @property({ reflect: true, type: Boolean }) movableStepsBetweenRows: boolean = true;
+  /** Steps can be moved in time. Disable with `movablesteps="false"`. */
+  @property({ reflect: true, converter: trueUnlessFalse }) movableSteps: boolean = true;
+  /** Steps can be resized. Disable with `resizablesteps="false"`. */
+  @property({ reflect: true, converter: trueUnlessFalse }) resizableSteps: boolean = true;
+  /** Steps can be moved to another row. Disable with `movablestepsbetweenrows="false"`. */
+  @property({ reflect: true, converter: trueUnlessFalse }) movableStepsBetweenRows: boolean = true;
+  /** True while a touch on the gantt is active (read only). */
   @property({ reflect: true, type: Boolean }) touching: boolean = false;
 
   /** Tap time window defines the maximum time in milliseconds to detect a touch as a tap after touchStart event is triggered. */
@@ -37,31 +38,31 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
    * Touch start does not call preventDefault() to allow native scrolling work smoothly. Mouse events that are initiated by touch events as a 
    * backup are handled with ignoreMouseEvents boolean flag. */
   ignoreMouseEventsMaxTime: number = 1000; // ms
-  ignoreMouseEvents: boolean = false;
-  ignoreMouseEventsId: ReturnType<typeof setTimeout>;
+  private ignoreMouseEvents: boolean = false;
+  private ignoreMouseEventsId: ReturnType<typeof setTimeout>;
 
   /** autoScrollStepSize defiens how many pixels to scroll automatically when moving to container edges. */
   autoScrollStepSize: number = 10;
   /** autoScrollAreaSize defines size of the area in pixels that enables automatic scrolling. */
   autoScrollAreaSize: number = 5;
 
-  _eventTargetStep: GanttStepElement;
-  touchStartTapTimeoutId: ReturnType<typeof setTimeout>;
-  touchStartTimeoutId: ReturnType<typeof setTimeout>;
-  movePoint: [number, number];
-  capturePoint: [number, number];
-  capturePointLeftPercentage: string;
-  capturePointWidthPercentage: string;
-  capturePointLeftPx: number;
-  capturePointTopPx: number;
-  capturePointTopRelativeToContentPx: number;
-  capturePointWidthPx: number;
-  resizingFromLeft: boolean;
-  insideTapTimeWindow: boolean = true;
-  touchStartTime: number;
+  private _eventTargetStep: GanttStepElement;
+  private touchStartTapTimeoutId: ReturnType<typeof setTimeout>;
+  private touchStartTimeoutId: ReturnType<typeof setTimeout>;
+  private movePoint: [number, number];
+  private capturePoint: [number, number];
+  private capturePointLeftPercentage: string;
+  private capturePointWidthPercentage: string;
+  private capturePointLeftPx: number;
+  private capturePointTopPx: number;
+  private capturePointTopRelativeToContentPx: number;
+  private capturePointWidthPx: number;
+  private resizingFromLeft: boolean;
+  private insideTapTimeWindow: boolean = true;
+  private touchStartTime: number;
   private _lastTouchStartEvent: TouchEvent;
   private _lastMouseDownEvent: MouseEvent;
-  pendingMoveEvents: Array<CustomEvent> = [];
+  private pendingMoveEvents: Array<CustomEvent> = [];
   /** true: DOM changes on move events (move metween rows) are postponed for client-server roudtrip. Default: false. 
    * When true, step.style.pointerEvents is set to = 'none' to avoid user interaction with the step until DOM structure 
    * is updated after move event is dispatched and handled. Handler should set it back to 'auto'.
@@ -70,7 +71,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
 
   // additional element that appears when moving or resizing
   @query('#mv-el')
-  moveElement: HTMLDivElement;
+  private moveElement: HTMLDivElement;
 
   /** True when a move/resize has changed the pointer position since touchstart/mousedown. */
   private hasMovedSinceCapture(): boolean {
@@ -82,7 +83,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     return this.ignoreTouchTimeWindow > 0 && (Date.now() - this.touchStartTime) <= this.ignoreTouchTimeWindow;
   }
 
-  public firePendingMoveEvents() {
+  protected firePendingMoveEvents() {
     const events: Array<CustomEvent> = [];
     events.push(...this.pendingMoveEvents);
     events.forEach(event => {
@@ -94,7 +95,8 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   }
 
   // touchstart is fired before mousedown
-  public handleTouchStart(event: TouchEvent) {
+  /** @internal */
+  handleTouchStart(event: TouchEvent) {
     if (event.touches.length != 1) { return; }
     // Steps forward their touchstart asynchronously, after it has already bubbled to the gantt.
     if (event === this._lastTouchStartEvent) {
@@ -220,7 +222,8 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     
   }
 
-  public handleMouseDown(event: MouseEvent) {
+  /** @internal */
+  handleMouseDown(event: MouseEvent) {
     if(this.ignoreMouseEvents) {
        return;
     }
@@ -243,7 +246,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     }
   }
 
-  public _handleMouseUp(event: MouseEvent) {
+  private _handleMouseUp(event: MouseEvent) {
     if(this.ignoreMouseEvents) {
       return;
     }

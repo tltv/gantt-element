@@ -3,7 +3,7 @@
  * logging, and properties that are not attributes.
  */
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { APRIL_2020, Resolution, fixture, frames, rowSteps, waitForGantt } from './fixture';
+import { APRIL_2020, Resolution, fixture, frames, rowSteps, scrollContainer, timelineOf, waitForGantt } from './fixture';
 
 const props = { ...APRIL_2020, resolution: Resolution.Day, zone: 'UTC' };
 const steps = [{ attrs: { start: '2020-04-05T00:00:00', end: '2020-04-10T00:00:00' } }];
@@ -85,5 +85,55 @@ describe('properties that are not attributes', () => {
     const step = found?.querySelector('gantt-step-element');
     expect(found).toBe(gantt);
     expect(step?.getStepHeight()).toBe(30);
+  });
+});
+
+describe('alwaysShowHorizontalScrollbar', () => {
+  test('is off by default: the content scrolls horizontally only when needed', async () => {
+    const gantt = await fixture(props, steps);
+    expect(gantt.alwaysShowHorizontalScrollbar).toBe(false);
+    expect(scrollContainer(gantt).style.overflowX).toBe('auto');
+  });
+
+  test('shows the horizontal scroll bar also when the content fits', async () => {
+    const gantt = await fixture(props, steps, { attrs: { alwaysshowhorizontalscrollbar: '' } });
+    expect(gantt.alwaysShowHorizontalScrollbar).toBe(true);
+    const container = scrollContainer(gantt);
+    expect(container.style.overflowX).toBe('scroll');
+    expect(gantt.isContentOverflowingHorizontally()).toBe(false);
+  });
+
+  test('can be toggled', async () => {
+    const gantt = await fixture(props, steps);
+    gantt.alwaysShowHorizontalScrollbar = true;
+    await gantt.updateComplete;
+    expect(scrollContainer(gantt).style.overflowX).toBe('scroll');
+    gantt.alwaysShowHorizontalScrollbar = false;
+    await gantt.updateComplete;
+    expect(scrollContainer(gantt).style.overflowX).toBe('auto');
+  });
+});
+
+describe('compatibility', () => {
+  // Internal members that released versions of the Vaadin Gantt Flow add-on use
+  // directly. They are not public API, but renaming them would break those versions.
+  test('internals used by gantt-flow keep their names', async () => {
+    const gantt = await fixture(props, steps);
+    const internal = gantt as unknown as { _container: HTMLElement; _timeline: HTMLElement };
+    expect(internal._container).toBe(scrollContainer(gantt));
+    expect(internal._timeline).toBe(timelineOf(gantt));
+    expect(typeof gantt.scrollbarWidth).toBe('number');
+  });
+});
+
+describe('alwaysShowHorizontalScrollbar compatibility', () => {
+  // Released gantt-flow versions set the container's overflow-x directly; a
+  // timeline update must not reset it while the property is not used.
+  test('timeline updates keep an overflow-x set from outside', async () => {
+    const gantt = await fixture(props, steps);
+    scrollContainer(gantt).style.overflowX = 'scroll';
+    gantt.resolution = Resolution.Week;
+    await waitForGantt(gantt);
+    expect(scrollContainer(gantt).style.overflowX).toBe('scroll');
   });
 });

@@ -1,6 +1,7 @@
 import { LitElement, PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { DEFAULT_ZONE, formatDateTime, parseDateTime } from './util/ganttUtil.js';
+import { trueUnlessFalse } from './util/converters.js';
 
 /* Step attributes holding dates: wall times in the gantt's time zone. */
 type DateAttribute = 'start' | 'end';
@@ -11,21 +12,22 @@ function isDateAttribute(name: string): name is DateAttribute {
 
 export class GanttStepBase extends LitElement {
 
+    /** Text shown in the step. */
     @property({ reflect: true }) public caption: string;
-    /* Step level 'resizable' property. Gantt level 'resizableSteps' overrides this, but this property should always keep "user's" value. */
-    @property({ reflect: true, type: Boolean }) public resizable: boolean = true;
-    @property({ reflect: true, type: Boolean }) public movable: boolean = true;
-    /* Unique id. if not given, uid will match position automatically. Substep gets prefix from owner uid: <owner.uid>-<uid> */
+    /** The step can be resized, if the gantt allows it (`resizableSteps`). Disable with `resizable="false"`. */
+    @property({ reflect: true, converter: trueUnlessFalse }) public resizable: boolean = true;
+    /** The step can be moved, if the gantt allows it. Disable with `movable="false"`. */
+    @property({ reflect: true, converter: trueUnlessFalse }) public movable: boolean = true;
+    /** Unique id used in event details. Defaults to the row position; sub-steps get `<owner uid>-<position>`. */
     @property() public uid: string;
 
-    /*
-     * Inclusive start Date (millisecond accuracy).
-     * The 'start' attribute ("yyyy-MM-ddTHH:mm:ss") is interpreted in the owning gantt's time zone ('zone'),
-     * not in the browser's local time zone. Attribute is kept in sync with the property (reflected).
+    /**
+     * Inclusive start. The `start` attribute ("yyyy-MM-ddTHH:mm:ss") is a wall
+     * time in the gantt's time zone (`zone`) and is kept in sync with the property.
      */
     @property({ attribute: false })
     public start: Date;
-    /* Inclusive end Date (millisecond accuracy). Attribute handling is the same as with 'start'. */
+    /** Inclusive end. The `end` attribute works the same way as `start`. */
     @property({ attribute: false })
     public end: Date;
 
@@ -50,7 +52,8 @@ export class GanttStepBase extends LitElement {
      * Date objects given directly as properties keep their instant; their attributes are reflected
      * again as wall times in the current zone.
      */
-    public refreshZone() {
+    /** @internal */
+    refreshZone() {
         const zone = this.getZone();
         GanttStepBase.DATE_ATTRIBUTES.forEach(name => {
             const parsed = this._parsedDates[name];
@@ -71,7 +74,7 @@ export class GanttStepBase extends LitElement {
         }
     }
 
-    updated(changedProperties: PropertyValues) {
+    protected updated(changedProperties: PropertyValues) {
         super.updated(changedProperties);
         GanttStepBase.DATE_ATTRIBUTES.forEach(name => {
             if (changedProperties.has(name)) {
@@ -85,7 +88,7 @@ export class GanttStepBase extends LitElement {
      * The gantt may not be upgraded yet (e.g. steps are defined before the gantt when the page is parsed
      * before the script runs), so fall back to its 'zone' attribute and then to the gantt's default zone.
      */
-    public getZone(): string {
+    private getZone(): string {
         const gantt = this.closest('gantt-element');
         if (!gantt) {
             return undefined;
@@ -120,15 +123,23 @@ export class GanttStepBase extends LitElement {
         delete this._reflectedDateAttrs[name];
     }
 
+    /** Background color of the step. */
     @property() public backgroundColor = "#fff";
-    @property() public stepWidth = "0px";
-    @property() public stepLeft = "0px";
+    /** @internal */
+    @property() stepWidth = "0px";
+    /** @internal */
+    @property() stepLeft = "0px";
+    /** Height of the step. */
     @property() public stepHeight = "30px";
-    @property({ attribute: false }) public position: number;
+    /** @internal */
+    @property({ attribute: false }) position: number;
+    /** True while the step is being resized (read only). */
     @property({ reflect: true, type: Boolean }) public resizing: boolean;
+    /** True while the step is being moved (read only). */
     @property({ reflect: true, type: Boolean }) public moving: boolean;
     /* Should be in sync with Gantt's 'resizableSteps' property. */
-    @property({ reflect: true, type: Boolean }) public resizableSteps: boolean = true;
+    /** @internal */
+    @property({ reflect: true, converter: trueUnlessFalse }) resizableSteps: boolean = true;
 
     protected updateLeft() {
         this.style.setProperty('--gantt-step-left', this.stepLeft);
@@ -141,7 +152,8 @@ export class GanttStepBase extends LitElement {
         this.style.removeProperty("width");
     }
 
-    public getStepHeight(): number {
+    /** @internal */
+    getStepHeight(): number {
         return parseInt(this.stepHeight, 10);
     }
 }

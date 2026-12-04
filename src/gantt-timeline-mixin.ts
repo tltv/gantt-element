@@ -9,6 +9,7 @@ export interface GanttTimelineInterface {
     _timeline: TimelineElement;
     
     getTimeline(): Promise<TimelineElement>;
+    /** @internal */
     getTimeZone(): string;
 }
 
@@ -18,11 +19,13 @@ export const GanttTimelineMixin = <T extends Constructor<LitElement>>(base: T) =
         @query('#timeline')
         _timeline: TimelineElement;
 
+        /** Resolves to the `<timeline-element>` inside the gantt once it is rendered. */
         public async getTimeline(): Promise<TimelineElement> {
             await whenReady(() => this._timeline);
             return this._timeline;
         }
 
+        /** @internal */
         public getTimeZone(): string {
             return this._timeline.getAttribute("timezone");
         }

@@ -9,7 +9,9 @@ import { TimelineElement } from 'tltv-timeline-element/dist/src/timeline-element
 
 export class GanttSubStepsBase extends GanttStepBase {
 
+    /** True when the step is a sub-step inside another step (read only). */
     @property({ attribute: false }) public substep: boolean = false;
+    /** The step that contains this sub-step (read only). */
     @property({ attribute: false }) public owner: GanttStepElement;
 
     protected _substeps: Array<GanttStepElement> = [];
@@ -18,12 +20,12 @@ export class GanttSubStepsBase extends GanttStepBase {
         super();
     }
 
-    firstUpdated(changedProperties: PropertyValues) {
+    protected firstUpdated(changedProperties: PropertyValues) {
         super.firstUpdated(changedProperties);
         this._setupForSubStep();
     }
 
-    handleSlotchange(e: Event) {
+    protected handleSlotchange(e: Event) {
         // handleSlotchange is called before substep's firstUpdated
         const slot: HTMLSlotElement = <HTMLSlotElement>e.target;
         this._substeps = slot.assignedElements({ flatten: true })
@@ -51,22 +53,24 @@ export class GanttSubStepsBase extends GanttStepBase {
         }
     }
 
-    async calculateSubStepLeft(timeline: TimelineElement) {
+    protected async calculateSubStepLeft(timeline: TimelineElement) {
         await this.owner.updateComplete;
         const ownerStepWidth: number = ElementUtil.getWidth(this.owner);
         return timeline.getLeftPositionPercentageStringForDateRange(this.start, ownerStepWidth, this.owner.start, this.owner.end);
     }
 
-    async calculateSubStepWidth(timeline: TimelineElement) {
+    protected async calculateSubStepWidth(timeline: TimelineElement) {
         await this.owner.updateComplete;
         const range: number = this.owner.end.getTime() - this.owner.start.getTime();
         return timeline.getWidthPercentageStringForDateIntervalForRange(this.end.getTime() - this.start.getTime(), range);
     }
 
+    /** Whether the step contains sub-steps. */
     public hasSubSteps() {
         return this.classList.contains("has-sub-steps");
     }
 
+    /** The sub-steps of the step. */
     public getSubSteps(): Array<GanttStepElement> {
         return this._substeps;
     }
