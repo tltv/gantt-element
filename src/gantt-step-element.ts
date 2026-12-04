@@ -21,6 +21,7 @@ import { whenReady } from './util/ganttUtil.js';
 @customElement('gantt-step-element')
 export class GanttStepElement extends GanttSubStepsBase {
 
+    /** @internal */
     static RESIZE_WIDTH: number = 10
 
     static get styles() {
@@ -109,7 +110,7 @@ export class GanttStepElement extends GanttSubStepsBase {
         super();
     }
 
-    firstUpdated(changedProperties: PropertyValues) {
+    protected firstUpdated(changedProperties: PropertyValues) {
         super.firstUpdated(changedProperties);
         // The 'step' class is part of the element's styling API (e.g. :host(.step.invalid)).
         // eslint-disable-next-line wc/no-self-class
@@ -120,7 +121,7 @@ export class GanttStepElement extends GanttSubStepsBase {
         this.addEventListener('mousedown', this._handleMouseDown);
     }
 
-    render() {
+    protected render() {
         this.style.setProperty('--gantt-step-background-color', this.backgroundColor);
         this.style.setProperty('--gantt-step-height', this.stepHeight);
 
@@ -131,7 +132,7 @@ export class GanttStepElement extends GanttSubStepsBase {
         `;
     }
 
-    update(changedProperties: PropertyValues) {
+    protected update(changedProperties: PropertyValues) {
         if (changedProperties.has("start") || changedProperties.has("end")) {
             this.recalculateLeft();
             this.recalculateWidth();
@@ -153,7 +154,7 @@ export class GanttStepElement extends GanttSubStepsBase {
         this.updateUid();
     }
 
-    async ownerUidUpdated() {
+    private async ownerUidUpdated() {
         await this.owner.updateComplete;
         this.uid = `${this.owner.uid}-${this.position}`;
     }
@@ -208,13 +209,14 @@ export class GanttStepElement extends GanttSubStepsBase {
             }));
     }
 
-    public refresh() {
+    /** @internal */
+    refresh() {
         this.syncPropertiesFromGantt();
         this.recalculateLeft();
         this.recalculateWidth();
     }
 
-    public async getGanttElement(): Promise<GanttElement> {
+    private async getGanttElement(): Promise<GanttElement> {
         let getEl = () => <GanttElement>this.parentElement;
         let test = () => {
             const el = <GanttElement>this.parentElement;

@@ -35,6 +35,7 @@ import { presentUnlessFalse, trueUnlessFalse } from './util/converters.js';
 @customElement('gantt-element')
 export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
 
+  /** Resolution of the timeline: `Hour`, `Day` (default), `Week`, `Month` or `Year`. */
   @property({ 
     reflect: true,
     converter: {
@@ -43,39 +44,53 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     }
   }) 
   public resolution: Resolution = Resolution.Day;
-  /* Inclusive start Date (hour accuracy) */
+  /** Inclusive start of the range, e.g. `2020-04-01` (or `2020-04-01T08` for `Hour`). */
   @property({ 
     reflect: true
   }) 
   public start: string;
-  /* Inclusive end Date (hour accuracy) */
+  /** Inclusive end of the range, same format as the start. */
   @property({ 
     reflect: true
   }) 
   public end: string;
+  /** IANA time zone of the timeline and the step dates. */
   @property({ reflect: true}) 
   public zone: string = DEFAULT_ZONE;
+  /** Locale for the timeline. */
   @property({ reflect: true}) 
   public locale: string = "en-US";
-  @property({ reflect: true, type: Number }) firstDayOfWeek: number = 1; // sunday;
+  /** First day of the week, 1 (Sunday) to 7 (Saturday). */
+  @property({ reflect: true, type: Number }) firstDayOfWeek: number = 1;
+  /** Show hours in 12 hour format. */
   @property({ reflect: true, converter: presentUnlessFalse }) twelveHourClock: boolean = false;
 
+  /** Show the month row of the timeline. Hide with `monthrowvisible="false"`. */
   @property({ converter: trueUnlessFalse }) monthRowVisible: boolean = true;
+  /** Show the year row of the timeline. Hide with `yearrowvisible="false"`. */
   @property({ converter: trueUnlessFalse }) yearRowVisible: boolean = true;
+  /** Custom month names for the timeline, January first. */
   @property({ attribute: false }) monthNames: string[];
+  /** Custom weekday names for the timeline, Sunday first. */
   @property({ attribute: false }) weekdayNames: string[];
   /** Log diagnostic messages of the gantt and its steps to the browser console. */
   @property({ converter: presentUnlessFalse }) debug: boolean = false;
-  /* Show current day highlighted in the timeline and current time as a vertical line in the content. */
+  /** Highlight the current day in the timeline and show the current time as a vertical line in the content. */
   @property({ converter: presentUnlessFalse }) currentTimeVisible: boolean = false;
+  /**
+   * Always show the horizontal scroll bar of the content, e.g. to keep the rows
+   * aligned with a grid next to the gantt that shows one.
+   */
+  @property({ converter: presentUnlessFalse }) alwaysShowHorizontalScrollbar: boolean = false;
 
   private _currentTimeTimer: number = null;
   private _lastCurrentTimeHour: number = null;
 
-  _resizeObserver = new ResizeObserver(() => {
+  private _resizeObserver = new ResizeObserver(() => {
     this.updateSize();
   });
 
+  /** Width of the browser's scroll bar in pixels (read only). */
   scrollbarWidth = 18;
 
   static get styles() {
@@ -143,7 +158,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     `;
   }
 
-  render() {
+  protected render() {
     return html`
     <div id="gantt-container">
       <timeline-element id="timeline" scrollContainerId="container"
@@ -176,7 +191,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     super();
   }
 
-  firstUpdated(changedProperties: PropertyValues) {
+  protected firstUpdated(changedProperties: PropertyValues) {
     this.scrollbarWidth = this.calculateScrollbarWidth();
     this.initGrid(this._container, this._content);
     super.firstUpdated(changedProperties);
@@ -186,7 +201,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     this.dispatchEvent(new Event('gantt-element-ready'));
   }
 
-  updated(changedProperties: PropertyValues) {
+  protected updated(changedProperties: PropertyValues) {
     if (changedProperties.has('resolution') 
     || changedProperties.has('start') 
     || changedProperties.has('end')
@@ -207,6 +222,9 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
       this.updateCurrentTimeTimer();
       this.updateCurrentTimeIndicator();
     }
+    if (changedProperties.has('alwaysShowHorizontalScrollbar') && changedProperties.get('alwaysShowHorizontalScrollbar') !== undefined) {
+      this.updateHorizontalScrollbar();
+    }
 
     super.updated(changedProperties);
   }
@@ -226,7 +244,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     super.disconnectedCallback();
   }
 
-  handleSlotchange(e: Event) {
+  protected handleSlotchange(e: Event) {
     super.handleSlotchange(e);
     this.firePendingMoveEvents();
     
@@ -236,6 +254,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     });
   }
 
+  /** Recalculates the layout, e.g. after the size of the gantt changed in a way it can't observe itself. */
   public updateSize() {
     this.getTimeline().then(timeline => {
       timeline.updateWidths();
@@ -246,19 +265,33 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     })
   }
 
-  async timelineUpdated () {
+  private async timelineUpdated () {
     await this._timeline.updateComplete;
+    // The timeline sets overflow-x: auto on its scroll container on its first update.
+    if (this.alwaysShowHorizontalScrollbar) {
+      this.updateHorizontalScrollbar();
+    }
     this.updateContentWidth();
     this._steps.forEach(step => step.refresh());
     this.updateContainerStyle();
     this.updateCurrentTimeIndicator();
   }
 
+  /*
+   * Overflow-x is only changed when alwaysShowHorizontalScrollbar is or was on:
+   * released versions of the Gantt Flow add-on set it directly.
+   */
+  private updateHorizontalScrollbar() {
+    if (this._container) {
+      this._container.style.overflowX = this.alwaysShowHorizontalScrollbar ? 'scroll' : 'auto';
+    }
+  }
+
   /**
    * Update position and visibility of the current time indicator line in the content.
    * Line is hidden when feature is disabled or current time is outside of the timeline range.
    */
-  public updateCurrentTimeIndicator() {
+  private updateCurrentTimeIndicator() {
     const indicator = <HTMLElement>this.shadowRoot?.getElementById('current-time');
     if (!indicator) {
       return;
@@ -312,7 +345,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
   }
   
 
-  public updateContentWidth() {
+  private updateContentWidth() {
     if((ElementUtil.getHeight(this.getContent()) > ElementUtil.getHeight(this._container))) {
       this.getContent().style.width = ElementUtil.getWidth(this._timeline) - this.scrollbarWidth + "px";
     } else {
@@ -320,13 +353,13 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     }
   }
 
-  public updateContentHeight() {
+  private updateContentHeight() {
     const heightOfSteps = this._steps.map(step => getElementHeightWithMargin(step)).reduce((a, b) => a + b);
     logDebug(this, `GanttElement.updateContentHeight calculated ${heightOfSteps}px height for content by steps`);
     this.getContent().style.height = heightOfSteps + 'px';
   }
 
-  public calculateScrollbarWidth() {
+  private calculateScrollbarWidth() {
     const outer = document.createElement('div');
     outer.style.visibility = 'hidden';
     outer.style.overflow = 'scroll';

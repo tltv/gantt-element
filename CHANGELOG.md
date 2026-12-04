@@ -12,17 +12,24 @@ project follows [Semantic Versioning](https://semver.org/).
 - Requires `tltv-timeline-element` 1.1.2.
 - Diagnostic console logging is off by default.
 - `monthNames` and `weekdayNames` are properties only, not attributes.
+- **The public API is explicit:** members not listed in the README's API
+  section are internal.
+- Options that are on by default reflect `"false"` when turned off, instead of
+  removing the attribute.
 
 ### Added
 
 - `debug` attribute and property.
 - TypeScript: `document.querySelector('gantt-element')` returns a `GanttElement`.
 - API reference in the README.
+- `alwaysShowHorizontalScrollbar` attribute and property.
 
 ### Fixed
 
 - Moving a step by whole days reported times like 23:59:59.
 - The gantt kept observing its size after it was removed from the page.
+- Boolean attributes such as `movablesteps="false"` or `twelvehourclock="false"`
+  did not turn the option off.
 
 ## [1.0.37] - 2026-12-04
 

@@ -44,7 +44,10 @@ The package is published as ES modules with TypeScript declarations in
 ## API
 
 The attributes, properties, methods and events below are the public API.
-Other members of the elements are internal.
+Other members of the elements are internal and may change in any release.
+
+Boolean options that are on by default are turned off with the value
+`"false"`, e.g. `movablesteps="false"`.
 
 ### `<gantt-element>`
 
@@ -60,16 +63,19 @@ Attributes and properties:
 | `firstdayofweek` | `firstDayOfWeek` | First day of the week, `1` (Sunday, default) to `7` (Saturday). |
 | `twelvehourclock` | `twelveHourClock` | Show hours in 12 hour format. |
 | `currenttimevisible` | `currentTimeVisible` | Highlight the current day in the timeline and show the current time as a line. |
-| | `yearRowVisible`, `monthRowVisible` | Show the year and month rows of the timeline (default `true`). |
-| | `movableSteps` | Steps can be moved in time (default `true`). |
-| | `resizableSteps` | Steps can be resized (default `true`). |
-| | `movableStepsBetweenRows` | Steps can be moved to another row (default `true`). |
-| `backgroundgridenabled` | `backgroundGridEnabled` | Show the background grid (default). Hide with `backgroundgridenabled="false"`. |
+| `yearrowvisible`, `monthrowvisible` | `yearRowVisible`, `monthRowVisible` | Show the year and month rows of the timeline (default). |
+| `movablesteps` | `movableSteps` | Steps can be moved in time (default). |
+| `resizablesteps` | `resizableSteps` | Steps can be resized (default). |
+| `movablestepsbetweenrows` | `movableStepsBetweenRows` | Steps can be moved to another row (default). |
+| `alwaysshowhorizontalscrollbar` | `alwaysShowHorizontalScrollbar` | Always show the horizontal scroll bar of the content, e.g. to keep the rows aligned with a grid next to the gantt that shows one. |
+| `backgroundgridenabled` | `backgroundGridEnabled` | Show the background grid (default). |
 | `usealwayspxsizeinbackground` | `useAlwaysPxSizeInBackground` | Size the background grid in pixels also when the timeline fits (default `false`). |
 | `debug` | `debug` | Log diagnostic messages of the gantt and its steps to the browser console. |
 | | `monthNames`, `weekdayNames` | Custom month (January first) and weekday (Sunday first) names for the timeline. |
 | | `ignoreTouchTimeWindow` | Milliseconds a touch on a step must be held before it moves or resizes the step; moving sooner scrolls. Default `200`; `0` moves the step at once (fast touch mode). |
 | | `tapTimeWindow` | Maximum touch length in milliseconds that counts as a tap. Default `400`. |
+| | `ignoreMouseEventsMaxTime` | Milliseconds after a touch during which mouse events (emulated by the browser) are ignored. Default `1000`. |
+| | `autoScrollStepSize`, `autoScrollAreaSize` | When a step is dragged within `autoScrollAreaSize` pixels (default `5`) of the content edge, the content scrolls by `autoScrollStepSize` pixels (default `10`). |
 | | `posponedMoveDOMChanges` | When `true`, a step moved to another row is not moved in the DOM; the `ganttStepMove` handler does it (and sets the step's `pointer-events` back to `auto`). Default `false`. |
 | `touching` | `touching` | Read only: `true` while a touch on the gantt is active. |
 
@@ -114,7 +120,11 @@ The default slot takes the steps, one row each.
 | `backgroundcolor` | `backgroundColor` | Background color. Default `#fff`. |
 | `uid` | `uid` | Unique id used in event details. Defaults to the row position; sub-steps get `<owner uid>-<position>`. |
 | `stepheight` | `stepHeight` | Height of the step. Default `30px`. |
-| | `movable`, `resizable` | The step can be moved or resized (default `true`), if the gantt allows it. |
+| `movable`, `resizable` | `movable`, `resizable` | The step can be moved or resized (default), if the gantt allows it. |
+| `moving`, `resizing` | `moving`, `resizing` | Read only: `true` while the step is being moved or resized, e.g. for styling. |
+
+Read-only properties and methods: `substep` (the step is inside another step),
+`owner` (the step containing a sub-step), `hasSubSteps()` and `getSubSteps()`.
 
 A step inside another step is a sub-step, positioned within its owner. Slots:
 the default slot takes sub-steps or other content, `step-content` additional
