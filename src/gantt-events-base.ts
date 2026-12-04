@@ -198,7 +198,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   private _handleTouchMove(event: TouchEvent) {
     if(this.isInsideTouchTimeWindow()) {
       // Moving inside ignoreTouchTimeWindow is scrolling: end this touch.
-      // Over a step, let the browser scroll (step has touch-action: pan-y).
+      // Over a step, let the browser scroll (step has touch-action: pan-x pan-y).
       const overStep = !!this._eventTargetStep;
       this.touchStartTime = Date.now();
       this._doHandleTouchEnd(() => {});

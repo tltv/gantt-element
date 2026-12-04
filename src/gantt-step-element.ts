@@ -15,8 +15,10 @@ export class GanttStepElement extends GanttSubStepsBase {
             height: var(--gantt-step-height);
             z-index: 1;
             -webkit-touch-callout: none;
-            touch-action: pan-y;
-            -ms-touch-action: pan-y;
+            /* Swipes over a step scroll both ways; within ignoreTouchTimeWindow touch
+               moves are left to the browser, after it the gantt moves the step. */
+            touch-action: pan-x pan-y;
+            -ms-touch-action: pan-x pan-y;
             -webkit-border-radius: 3px;
             -moz-border-radius: 3px;
             border-radius: 3px;

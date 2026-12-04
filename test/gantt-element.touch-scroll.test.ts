@@ -151,6 +151,59 @@ describe.runIf(canUseRealTouch)('touch scrolling (real touch input)', () => {
       await expect.poll(() => moves.length).toBe(1);
       expect(moves[0]).toMatchObject({ uid: '3', newUid: '1' });
     });
+
+    test('swiping sideways scrolls the content horizontally and does not move the step', async () => {
+      await withTimelySwipe({ max: window }, async () => {
+        const gantt = await ganttWith(window);
+        const moves = collect(gantt, 'ganttStepMove');
+        const step = rowSteps(gantt)[3];
+        const [x, y] = center(step);
+        expect(document.elementFromPoint(x, y)).toBe(step);
+        const result = await swipe(x, y, -150, 0);
+        return {
+          swipe: result,
+          check: () => {
+            expect(scrollLeftOf(gantt)).toBeGreaterThan(50);
+            expect(moves).toHaveLength(0);
+            expect(step.moving).toBeFalsy();
+          },
+        };
+      });
+    });
+
+    test('swiping sideways scrolls back left', async () => {
+      await withTimelySwipe({ max: window }, async () => {
+        const gantt = await ganttWith(window);
+        scrollContainer(gantt).scrollLeft = 150;
+        await expect.poll(() => scrollLeftOf(gantt)).toBe(150);
+        const moves = collect(gantt, 'ganttStepMove');
+        // The steps are scrolled out of view; use one that is scrolled back into view.
+        const step = rowSteps(gantt)[3];
+        step.setAttribute('start', '2020-04-10T00:00:00');
+        step.setAttribute('end', '2020-04-20T00:00:00');
+        await expect.poll(() => document.elementFromPoint(...center(step))).toBe(step);
+        const result = await swipe(...center(step), 100, 0);
+        return {
+          swipe: result,
+          check: () => {
+            expect(scrollLeftOf(gantt)).toBeLessThan(110);
+            expect(moves).toHaveLength(0);
+          },
+        };
+      });
+    });
+
+    test('after a long press, swiping sideways moves the step in time instead of scrolling', async () => {
+      const gantt = await ganttWith(window);
+      const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+      const step = rowSteps(gantt)[3];
+      const [x, y] = center(step);
+      await swipe(x, y, 60, 0, { holdMs: window + 150 });
+      expect(scrollLeftOf(gantt)).toBe(0);
+      await expect.poll(() => moves.length).toBe(1);
+      expect(moves[0]).toMatchObject({ uid: '3', newUid: '3' });
+      expect(moves[0].start > '2020-04-02T00:00:00').toBe(true);
+    });
   });
 
   describe('over a step, fast touch mode (ignoreTouchTimeWindow = 0)', () => {
