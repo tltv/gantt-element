@@ -5,8 +5,7 @@ import { GanttStepElement } from './gantt-step-element.js';
 import * as GanttUtil from './util/ganttUtil.js';
 import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js';
 import { GanttStepsBase } from './gantt-steps-base.js';
-import { formatInTimeZone } from 'date-fns-tz';
-import { getElementHeightWithMargin } from './util/ganttUtil.js';
+import { formatDateTime, getElementHeightWithMargin } from './util/ganttUtil.js';
 
 export interface GanttEventsInterface {
   movableSteps: boolean;
@@ -287,8 +286,8 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       this.dispatchEvent(new CustomEvent("ganttStepClick", {
         detail: {
           uid: event.target.uid,
-          start: formatInTimeZone(event.target.start, this.getTimeZone(), "yyyy-MM-dd'T'HH:mm:ss"),
-          end: formatInTimeZone(event.target.end, this.getTimeZone(), "yyyy-MM-dd'T'HH:mm:ss"),
+          start: formatDateTime(event.target.start, this.getTimeZone()),
+          end: formatDateTime(event.target.end, this.getTimeZone()),
           step: event.target,
           event: event
         }
@@ -297,7 +296,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       this.dispatchEvent(new CustomEvent("ganttBackgroundClick", {
         detail: {
           index: this.findStepIndexAt(GanttUtil.getPageY(event, this._container) - this.getContainerPageTop()),
-          date: formatInTimeZone(this._timeline.getDateForLeftPosition(GanttUtil.getPageX(event, this._container) - this.getContainerPageLeft()), this.getTimeZone(), "yyyy-MM-dd'T'HH:mm:ss"),
+          date: formatDateTime(this._timeline.getDateForLeftPosition(GanttUtil.getPageX(event, this._container) - this.getContainerPageLeft()), this.getTimeZone()),
           event: event
         }
       }));
@@ -583,8 +582,8 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
         detail: {
           uid: step.uid,
           newUid: newStepUid,
-          start: formatInTimeZone(startDate, this.getTimeZone(), "yyyy-MM-dd'T'HH:mm:ss"),
-          end: formatInTimeZone(endDate, this.getTimeZone(), "yyyy-MM-dd'T'HH:mm:ss"),
+          start: formatDateTime(startDate, this.getTimeZone()),
+          end: formatDateTime(endDate, this.getTimeZone()),
           step: step,
           event: event
         }
@@ -599,8 +598,8 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       this.dispatchEvent(new CustomEvent("ganttStepResize", {
         detail: {
           uid: step.uid,
-          start: formatInTimeZone(startDate, this.getTimeZone(), "yyyy-MM-dd'T'HH:mm:ss"),
-          end: formatInTimeZone(endDate, this.getTimeZone(), "yyyy-MM-dd'T'HH:mm:ss"),
+          start: formatDateTime(startDate, this.getTimeZone()),
+          end: formatDateTime(endDate, this.getTimeZone()),
           step: step,
           event: event
         }

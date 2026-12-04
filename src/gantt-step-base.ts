@@ -1,7 +1,6 @@
 import { LitElement } from 'lit';
 import { property } from 'lit/decorators.js';
-import { toDate, format, formatInTimeZone } from 'date-fns-tz';
-import { DEFAULT_ZONE } from './util/ganttUtil.js';
+import { DEFAULT_ZONE, formatDateTime, parseDateTime } from './util/ganttUtil.js';
 
 export class GanttStepBase extends LitElement {
 
@@ -24,7 +23,6 @@ export class GanttStepBase extends LitElement {
     public end: Date;
 
     private static readonly DATE_ATTRIBUTES = ['start', 'end'];
-    private static readonly DATE_FORMAT = "yyyy-MM-dd'T'HH:mm:ss";
     /* Attribute values last written by this element itself, to ignore them in attributeChangedCallback. */
     private _reflectedDateAttrs: { [name: string]: string } = {};
     /* Dates parsed from attributes and the zone used for parsing; used to re-parse when the gantt's zone becomes known. */
@@ -90,7 +88,7 @@ export class GanttStepBase extends LitElement {
 
     private parseDateAttribute(name: string, value: string) {
         const zone = this.getZone();
-        const date = (value) ? toDate(value, zone ? { timeZone: zone } : undefined) : null;
+        const date = (value) ? parseDateTime(value, zone) : null;
         this._parsedDates[name] = { date, zone };
         (this as any)[name] = date;
     }
@@ -100,7 +98,7 @@ export class GanttStepBase extends LitElement {
         let value: string = null;
         if (date instanceof Date && !isNaN(date.getTime())) {
             const zone = this.getZone();
-            value = zone ? formatInTimeZone(date, zone, GanttStepBase.DATE_FORMAT) : format(date, GanttStepBase.DATE_FORMAT);
+            value = formatDateTime(date, zone);
         }
         if (value === this.getAttribute(name)) {
             return;

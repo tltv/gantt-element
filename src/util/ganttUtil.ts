@@ -1,4 +1,5 @@
 import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js';
+import { formatInZone, parseWallTime, zonedWallTimeToInstant } from 'tltv-timeline-element/dist/src/util/zonedTime.js';
 
 /**
  * Return x and y coordinates from the given event. Supports mouse and touch event.
@@ -54,3 +55,34 @@ function getMarginByComputedStyle(elem: HTMLElement): number {
 
 /* Default time zone of the gantt (and its timeline) when the 'zone' property is not given. */
 export const DEFAULT_ZONE = "Europe/London";
+
+/* Format of step dates in attributes and event details: a wall time without offset. */
+export const DATE_TIME_FORMAT = "yyyy-MM-dd'T'HH:mm:ss";
+
+const EXPLICIT_OFFSET = /(?:Z|[+-]\d{2}:?\d{2})$/i;
+
+function browserTimeZone(): string {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+/**
+ * Parses a wall time "yyyy-MM-dd[THH[:mm[:ss[.SSS]]]]" in the given time zone
+ * (the browser's time zone when not given). A value with an explicit offset
+ * ("Z", "+03:00") is parsed as that instant. Returns an Invalid Date for an
+ * invalid value.
+ */
+export function parseDateTime(value: string, timeZone?: string): Date {
+    if (EXPLICIT_OFFSET.test(value)) {
+        return new Date(value);
+    }
+    try {
+        return zonedWallTimeToInstant(parseWallTime(value), timeZone ?? browserTimeZone());
+    } catch {
+        return new Date(NaN);
+    }
+}
+
+/** Formats the instant as a wall time "yyyy-MM-ddTHH:mm:ss" in the given time zone (the browser's time zone when not given). */
+export function formatDateTime(date: Date, timeZone?: string): string {
+    return formatInZone(date, timeZone ?? browserTimeZone(), DATE_TIME_FORMAT);
+}
