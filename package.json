@@ -29,7 +29,7 @@
   "dependencies": {
     "@types/resize-observer-browser": "^0.1.5",
     "lit": "^2.8.0",
-    "tltv-timeline-element": "^1.0.26"
+    "tltv-timeline-element": "^1.1.2"
   },
   "devDependencies": {
     "@custom-elements-manifest/analyzer": "^0.11.0",

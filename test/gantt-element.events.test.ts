@@ -53,11 +53,8 @@ function wallMs(wall: string): number {
 
 /**
  * Asserts an event detail. Dates (start, end, date) may be up to a minute
- * early:
- * - positions map to dates 1 ms too early (see the known issue below), which
- *   the seconds-precision format turns into e.g. 23:59:59;
- * - resized end dates are calculated from the step's rendered width, and
- *   WebKit rounds layout to 1/64 px (about 34 s at 40 px per day).
+ * early: resized end dates are calculated from the step's rendered width, and
+ * WebKit rounds layout to 1/64 px (about 34 s at 40 px per day).
  */
 function expectDetail(detail: object, expected: Record<string, unknown>) {
   const actual = detail as Record<string, unknown>;
@@ -223,10 +220,8 @@ describe('move', () => {
     expectDetail(moves[0], { start: '2020-04-05T06:00:00', end: '2020-04-10T06:00:00' });
   });
 
-  // Known issue: timeline.getDateForLeftPosition() divides by the range up to
-  // the *inclusive* end (1 ms short), so every position maps to a date a bit
-  // too early. A step moved by exactly two days is reported as 23:59:59.
-  test.fails('moving a step by whole days reports whole-day dates', async () => {
+  // Was reported as 23:59:59 before tltv-timeline-element 1.1.1 (positions mapped to dates 1 ms early).
+  test('moving a step by whole days reports whole-day dates', async () => {
     const gantt = await fixture(props, steps);
     const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
     await drag(...center(rowSteps(gantt)[0]), 2 * DAY_PX, 0);
