@@ -116,11 +116,12 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       // Listen to touchmove at once to notice scrolling inside ignoreTouchTimeWindow.
       this.addEventListener('touchmove', this._handleTouchMove);
       let self = this;
-      this.touchStartTimeoutId = setTimeout(() => {
-        this.touching = true;
-        self.addEventListener('touchcancel', self._handleTouchCancel);
-        self.updateMoveElementFor(self._eventTargetStep);
-      }, this.ignoreTouchTimeWindow);
+      if (this.ignoreTouchTimeWindow > 0) {
+        this.touchStartTimeoutId = setTimeout(() => this.activateStepTouch(), this.ignoreTouchTimeWindow);
+      } else {
+        // No time window: the step reacts to the very first touchmove.
+        this.activateStepTouch();
+      }
       this.touchStartTapTimeoutId = setTimeout(() => {
         self.insideTapTimeWindow = false;
       }, this.tapTimeWindow);
@@ -138,7 +139,25 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     }
   }
 
+  /*
+   * Step touch becomes active (move/resize allowed) after ignoreTouchTimeWindow.
+   * Called by a timer, or by the next touch event if that comes first: the
+   * browser runs input before timers, so the timer may be late.
+   */
+  private activateStepTouch() {
+    clearTimeout(this.touchStartTimeoutId);
+    if (this.touching || !this._eventTargetStep) {
+      return;
+    }
+    this.touching = true;
+    this.addEventListener('touchcancel', this._handleTouchCancel);
+    this.updateMoveElementFor(this._eventTargetStep);
+  }
+
   private _handleTouchEnd(event: TouchEvent) {
+    if (!this.touching && !this.isInsideTouchTimeWindow()) {
+      this.activateStepTouch();
+    }
     if(!this.touching || this.isInsideTouchTimeWindow()) {
       this._doHandleTouchEnd(() => {});
     } else {
@@ -179,7 +198,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   private _handleTouchMove(event: TouchEvent) {
     if(this.isInsideTouchTimeWindow()) {
       // Moving inside ignoreTouchTimeWindow is scrolling: end this touch.
-      // Over a step, let the browser scroll (step has touch-action: pan-y).
+      // Over a step, let the browser scroll (step has touch-action: pan-x pan-y).
       const overStep = !!this._eventTargetStep;
       this.touchStartTime = Date.now();
       this._doHandleTouchEnd(() => {});
@@ -189,7 +208,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       return;
     }
     if (!this.touching) {
-      return;
+      this.activateStepTouch();
     }
     if(this.handleMoveOrResize(event)) {
       // Prevent the browser from processing emulated mouse events.
@@ -303,6 +322,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
         this.updateStepResizingRight(this._eventTargetStep, deltax);
       }
       this.updateMoveElementFor(this._eventTargetStep);
+      return true;
 
     } else if (this._eventTargetStep.moving) {
       if(this.movableSteps) {
@@ -314,9 +334,11 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       }
 
       this.autoScroll();
+      return true;
     }
 
-    return true;
+    // Step can't be moved or resized: let the browser scroll.
+    return false;
   }
 
   private handleMouseOrTouchUp(event: Event) {
