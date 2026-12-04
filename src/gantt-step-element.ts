@@ -1,8 +1,23 @@
-import { LitElement, html, css } from 'lit';
-import { property, customElement } from 'lit/decorators.js';
+import { html, css } from 'lit';
+import { customElement } from 'lit/decorators.js';
 import { GanttElement } from './gantt-element.js';
 import { GanttSubStepsBase } from './gantt-substeps-base.js';
+import { whenReady } from './util/ganttUtil.js';
 
+/**
+ * A step (bar) in a `<gantt-element>`. A step inside another step is a
+ * sub-step, positioned within its owner step.
+ *
+ * @summary Step of a gantt chart.
+ *
+ * @attr start - Inclusive start, a wall time "yyyy-MM-ddTHH:mm:ss" in the gantt's time zone. Reflected from the `start` property (Date).
+ * @attr end - Inclusive end, a wall time "yyyy-MM-ddTHH:mm:ss" in the gantt's time zone. Reflected from the `end` property (Date).
+ *
+ * @slot - Sub-steps (`<gantt-step-element>`) or other content.
+ * @slot step-content - Additional content, e.g. a progress bar.
+ *
+ * @csspart step-label - The caption.
+ */
 @customElement('gantt-step-element')
 export class GanttStepElement extends GanttSubStepsBase {
 
@@ -99,6 +114,8 @@ export class GanttStepElement extends GanttSubStepsBase {
 
     firstUpdated(changedProperties: any) {
         super.firstUpdated(changedProperties);
+        // The 'step' class is part of the element's styling API (e.g. :host(.step.invalid)).
+        // eslint-disable-next-line wc/no-self-class
         this.classList.add("step");
         this.style.visibility = 'hidden';
         this.style.setProperty('--gantt-step-height', this.stepHeight);
@@ -181,7 +198,7 @@ export class GanttStepElement extends GanttSubStepsBase {
                     });
                 } else {
                     if(gantt.isContentOverflowingVertically()) {
-                        let rangeEnd = timeline.getDateForLeftPosition(gantt.getContentWidth());
+                        const rangeEnd = timeline.getDateForLeftPosition(gantt.getContentWidth());
                         this.stepWidth = timeline.getWidthPercentageStringForDateIntervalForRange(this.end.getTime() - this.start.getTime(),
                             rangeEnd.getTime() - timeline.internalInclusiveStartDateTime.getTime());
                     } else {
@@ -203,8 +220,8 @@ export class GanttStepElement extends GanttSubStepsBase {
     public async getGanttElement(): Promise<GanttElement> {
         let getEl = () => <GanttElement>this.parentElement;
         let test = () => {
-            let el = <GanttElement>this.parentElement;
-            let result = el && el.isConnected;
+            const el = <GanttElement>this.parentElement;
+            const result = el && el.isConnected;
             return result && el.getTimeline;
         };
         if (this.substep) {
@@ -219,10 +236,7 @@ export class GanttStepElement extends GanttSubStepsBase {
                 return result && (<GanttElement>el).getTimeline;
             };
         }
-        let continueWhenGanttReady = function (resolve: any, isReady: Function, notReady: Function) {
-            requestAnimationFrame(() => (isReady()) ? resolve() : notReady(resolve, isReady, notReady));
-        }
-        await new Promise((resolve) => requestAnimationFrame(() => continueWhenGanttReady(resolve, test, continueWhenGanttReady)));
+        await whenReady(test);
         return getEl();
     }
 

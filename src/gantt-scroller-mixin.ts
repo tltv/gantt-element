@@ -1,7 +1,5 @@
 import { LitElement } from 'lit';
-import { property } from 'lit/decorators.js';
 import { query } from 'lit-element/decorators.js';
-import { GanttElement } from './gantt-element.js';
 
 type Constructor<T = object> = {
     new(...args: any[]): T;
@@ -41,9 +39,9 @@ export const GanttScrollerMixin = <T extends Constructor<LitElement>>(
                 return;
             }
             this._scrollElement = scrollElement;
-            let self = this;
+            const self = this;
             this.updateComplete.then(() => {
-                let container = self._container;
+                const container = self._container;
                 self._handleScrollElementScroll = () => self._onHandleScrollElementScroll(self);
                 self._handleContainerScroll = () => self._onHandleContainerScroll(self);
                 scrollElement.addEventListener('scroll', self._handleScrollElementScroll);
@@ -52,7 +50,7 @@ export const GanttScrollerMixin = <T extends Constructor<LitElement>>(
         }
 
         _onHandleScrollElementScroll(ganttElement: GanttScrollerMixin) {
-            let self = this;
+            const self = this;
             clearTimeout(self._pauseContainerScroll);
             if(ganttElement._scrollElement.scrollTop == ganttElement._container.scrollTop) {
                 return;
@@ -65,7 +63,7 @@ export const GanttScrollerMixin = <T extends Constructor<LitElement>>(
         }
 
         _onHandleContainerScroll(ganttElement: GanttScrollerMixin) {
-            let self = this;
+            const self = this;
             clearTimeout(self._pauseScrollElementScroll);
             if(ganttElement._scrollElement.scrollTop == ganttElement._container.scrollTop) {
                 return;

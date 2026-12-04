@@ -1,4 +1,4 @@
-import { LitElement, html, css } from 'lit';
+import { html, css } from 'lit';
 import {property, customElement} from 'lit/decorators.js';
 import { Resolution } from 'tltv-timeline-element/dist/src/model/Resolution.js';
 import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js';
@@ -8,6 +8,29 @@ import { BackgroundGridMixin } from './css-background-grid-mixin.js';
 import {getElementHeightWithMargin, DEFAULT_ZONE} from "./util/ganttUtil.js";
 
 
+/**
+ * Gantt chart. Lays out its `<gantt-step-element>` children in rows on a time
+ * zone aware timeline (`<timeline-element>`), and lets the user move and
+ * resize steps with the mouse or touch.
+ *
+ * Set `start`, `end` and `resolution`. Step dates are wall times in the
+ * gantt's time zone (`zone`).
+ *
+ * @summary Gantt chart with movable and resizable steps on a time zone aware timeline.
+ *
+ * @slot - Steps (`<gantt-step-element>`), one row each.
+ *
+ * @fires gantt-element-ready - After the first render.
+ * @fires ganttStepClick - Step clicked or tapped. `detail`: `{ uid, start, end, step, event }`.
+ * @fires ganttBackgroundClick - Empty content area clicked or tapped. `detail`: `{ index, date, event }`, `index` is the row or `null`.
+ * @fires ganttStepMove - Step moved. `detail`: `{ uid, newUid, start, end, step, event }`, `newUid` is the step whose row it was moved to.
+ * @fires ganttStepResize - Step resized. `detail`: `{ uid, start, end, step, event }`.
+ *
+ * @cssprop [--gantt-element-width=100%] - Width of the gantt.
+ * @cssprop [--gantt-element-height=auto] - Height of the gantt. With a fixed height the content scrolls vertically.
+ * @cssprop [--grid-line-color=#eee] - Color of the background grid lines.
+ * @cssprop [--gantt-current-time-color=#e53935] - Color of the current time line (`currentTimeVisible`).
+ */
 @customElement('gantt-element')
 export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
 
@@ -220,7 +243,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
   }
 
   public updateSize() {
-    let self = this;
+    const self = this;
     this.getTimeline().then(timeline => {
       timeline.updateWidths();
       self.updateGanttContainerStyle();
@@ -305,7 +328,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
   }
 
   public updateContentHeight() {
-    let heightOfSteps = this._steps.map(step => getElementHeightWithMargin(step)).reduce((a, b) => a + b);
+    const heightOfSteps = this._steps.map(step => getElementHeightWithMargin(step)).reduce((a, b) => a + b);
     console.log(`GanttElement.updateContentHeight calculated ${heightOfSteps}px height for content by steps`);
     this.getContent().style.height = heightOfSteps + 'px';
   }
@@ -327,7 +350,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
   }
 
   private convertGanttHeightToContainerHeight() {
-    let ganttHeight = this.ownerDocument.defaultView.getComputedStyle(this).getPropertyValue("--gantt-element-height");
+    const ganttHeight = this.ownerDocument.defaultView.getComputedStyle(this).getPropertyValue("--gantt-element-height");
     if(ganttHeight && (ganttHeight.trim().endsWith("%") || ganttHeight.trim().endsWith("vm"))) {
       return "100%"; // containers should fill whole available height when gantt height is in percentages
     }
@@ -341,8 +364,8 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
 
   private updateContainerStyle() {
     // update container height based on timeline height
-    let ganttHeight = this.convertGanttHeightToContainerHeight();
-    let timelineHeight = ElementUtil.getHeight(this._timeline);
+    const ganttHeight = this.convertGanttHeightToContainerHeight();
+    const timelineHeight = ElementUtil.getHeight(this._timeline);
     if(ganttHeight === "auto") {
       this._container.style.height = "auto";
     } else {
@@ -364,12 +387,12 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     // Update also 'background-position' in container to match the first
     // resolution element width in the timeline, IF it's not same as all
     // other resolution element widths.
-    let resDivElementCount: number = this._timeline.resolutionDiv.childElementCount;
+    const resDivElementCount: number = this._timeline.resolutionDiv.childElementCount;
     if (resDivElementCount == 0) {
       return;
     }
-    let secondResolutionBlock: HTMLElement = null;
-    let firstResolutionBlockWidth: number = this._timeline.getFirstResolutionElementWidth();
+    let secondResolutionBlock: HTMLElement;
+    const firstResolutionBlockWidth: number = this._timeline.getFirstResolutionElementWidth();
     if (firstResolutionBlockWidth == null) {
       return;
     }
@@ -387,11 +410,11 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
       return;
     }
 
-    let contentOverflowingHorizontally: boolean = this.isContentOverflowingHorizontally();
+    const contentOverflowingHorizontally: boolean = this.isContentOverflowingHorizontally();
 
-    let adjustBgPosition: boolean = secondResolutionBlockWidth != null
+    const adjustBgPosition: boolean = secondResolutionBlockWidth != null
       && firstResolutionBlockWidth !== secondResolutionBlockWidth;
-    let gridBlockWidthPx: number = 0.0;
+    let gridBlockWidthPx: number;
     if (!adjustBgPosition) {
       gridBlockWidthPx = firstResolutionBlockWidth;
     } else {
@@ -448,30 +471,30 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
   }
 
   private updateContainerBackgroundSize(contentOverflowingHorizontally: boolean, gridBlockWidthPx: number) {
-    let gridBlockWidth: string = null;
+    let gridBlockWidth: string;
     if (contentOverflowingHorizontally || this.useAlwaysPxSizeInBackground) {
       gridBlockWidth = gridBlockWidthPx + "px";
     } else {
-      let contentWidth: number = ElementUtil.getWidth(this.getContent());
+      const contentWidth: number = ElementUtil.getWidth(this.getContent());
       gridBlockWidth = (100.0 / contentWidth) * gridBlockWidthPx + "%";
     }
 
-    let gridBlockHeightPx: number = this.getBgGridCellHeight();
+    const gridBlockHeightPx: number = this.getBgGridCellHeight();
     this.setBackgroundSize(gridBlockWidth, gridBlockWidthPx, gridBlockHeightPx);
   }
 
   private updateContainerBackgroundPosition(firstResolutionBlockWidth: number,
     contentOverflowingHorizontally: boolean, gridBlockWidthPx: number, adjustBgPosition: boolean) {
     if (adjustBgPosition) {
-      let realBgPosXPx: number = firstResolutionBlockWidth - 1.0;
+      const realBgPosXPx: number = firstResolutionBlockWidth - 1.0;
 
       if (this.useAlwaysPxSizeInBackground || contentOverflowingHorizontally) {
         this.setBackgroundPosition(realBgPosXPx + "px", "0px", realBgPosXPx,
           0);
       } else {
-        let timelineWidth: number = this._timeline.calculateTimelineWidth();
-        let relativeBgAreaWidth: number = timelineWidth - gridBlockWidthPx;
-        let bgPosX: number = (100.0 / relativeBgAreaWidth) * realBgPosXPx;
+        const timelineWidth: number = this._timeline.calculateTimelineWidth();
+        const relativeBgAreaWidth: number = timelineWidth - gridBlockWidthPx;
+        const bgPosX: number = (100.0 / relativeBgAreaWidth) * realBgPosXPx;
         this.setBackgroundPosition(bgPosX + "%", "0px", realBgPosXPx, 0);
       }
     } else {
@@ -481,9 +504,9 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
 
   private getBgGridCellHeight(): number {
     let gridBlockHeightPx: number = 0;
-    let firstStepIndex: number = 0;
+    const firstStepIndex: number = 0;
     if (firstStepIndex < this.getSteps().length) {
-      let firstStep: GanttStepElement = this.getSteps()[firstStepIndex];
+      const firstStep: GanttStepElement = this.getSteps()[firstStepIndex];
       gridBlockHeightPx = getElementHeightWithMargin(firstStep);
       if ((this.getContentHeight() % gridBlockHeightPx) != 0) {
         // height is not divided evenly for each bar.

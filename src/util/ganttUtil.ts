@@ -27,14 +27,21 @@ export function getPageY(event: Event, container: HTMLDivElement) {
 }
 
 export function getElementHeightWithMargin(div: HTMLElement): number {
-    let height: number = Math.round(ElementUtil.getHeight(div));
-    let marginHeight: number = 0;
-    marginHeight = getMarginByComputedStyle(div);
+    const height: number = Math.round(ElementUtil.getHeight(div));
+    const marginHeight: number = getMarginByComputedStyle(div);
     return height + Math.round(marginHeight);
 }
 
+/** Resolves on the first animation frame on which isReady() returns a truthy value. */
+export function whenReady(isReady: () => unknown): Promise<void> {
+    return new Promise((resolve) => {
+        const check = () => (isReady() ? resolve() : requestAnimationFrame(check));
+        requestAnimationFrame(check);
+    });
+}
+
 function getMarginByComputedStyle(elem: HTMLElement): number {
-    let cs = elem.ownerDocument.defaultView.getComputedStyle(elem);
+    const cs = elem.ownerDocument.defaultView.getComputedStyle(elem);
     let size: number;
     if (cs) {
         size = parseInt(cs.getPropertyValue('margin-top'))

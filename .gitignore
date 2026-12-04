@@ -2,6 +2,7 @@ node_modules
 .vscode
 # Build output (built by `npm run build`, and by `npm pack`/`npm publish` via prepack)
 dist/
+custom-elements.json
 *.tgz
 *.iml
 # Vitest browser mode failure screenshots and attachments

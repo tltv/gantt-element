@@ -1,4 +1,3 @@
-import { LitElement } from 'lit';
 import { property } from 'lit/decorators.js';
 import { GanttStepElement } from './gantt-step-element.js';
 import { GanttStepBase } from './gantt-step-base.js';
@@ -24,7 +23,7 @@ export class GanttSubStepsBase extends GanttStepBase {
 
     handleSlotchange(e: Event) {
         // handleSlotchange is called before substep's firstUpdated
-        let slot: HTMLSlotElement = <HTMLSlotElement>e.target;
+        const slot: HTMLSlotElement = <HTMLSlotElement>e.target;
         this._substeps = slot.assignedElements({ flatten: true })
                             .filter(element => element instanceof GanttStepElement)
                             .map(element => <GanttStepElement>element);
@@ -39,9 +38,11 @@ export class GanttSubStepsBase extends GanttStepBase {
     }
 
     _setupForSubStep() {
-        if(this.substep = this.parentElement instanceof GanttStepElement) {
+        const parent = this.parentElement;
+        this.substep = parent instanceof GanttStepElement;
+        if (parent instanceof GanttStepElement) {
             this.classList.add("substep");
-            this.owner = this.parentElement;
+            this.owner = parent;
             this.owner.classList.add("has-sub-steps");
         } else {
             this.classList.remove("has-sub-steps");
@@ -50,13 +51,13 @@ export class GanttSubStepsBase extends GanttStepBase {
 
     async calculateSubStepLeft(timeline: TimelineElement) {
         await this.owner.updateComplete;
-        let ownerStepWidth: number = ElementUtil.getWidth(this.owner);
+        const ownerStepWidth: number = ElementUtil.getWidth(this.owner);
         return timeline.getLeftPositionPercentageStringForDateRange(this.start, ownerStepWidth, this.owner.start, this.owner.end);
     }
 
     async calculateSubStepWidth(timeline: TimelineElement) {
         await this.owner.updateComplete;
-        let range: number = this.owner.end.getTime() - this.owner.start.getTime();
+        const range: number = this.owner.end.getTime() - this.owner.start.getTime();
         return timeline.getWidthPercentageStringForDateIntervalForRange(this.end.getTime() - this.start.getTime(), range);
     }
 
