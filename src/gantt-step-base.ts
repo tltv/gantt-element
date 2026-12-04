@@ -1,6 +1,13 @@
-import { LitElement } from 'lit';
+import { LitElement, PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { DEFAULT_ZONE, formatDateTime, parseDateTime } from './util/ganttUtil.js';
+
+/* Step attributes holding dates: wall times in the gantt's time zone. */
+type DateAttribute = 'start' | 'end';
+
+function isDateAttribute(name: string): name is DateAttribute {
+    return name === 'start' || name === 'end';
+}
 
 export class GanttStepBase extends LitElement {
 
@@ -22,7 +29,7 @@ export class GanttStepBase extends LitElement {
     @property({ attribute: false })
     public end: Date;
 
-    private static readonly DATE_ATTRIBUTES = ['start', 'end'];
+    private static readonly DATE_ATTRIBUTES: readonly DateAttribute[] = ['start', 'end'];
     /* Attribute values last written by this element itself, to ignore them in attributeChangedCallback. */
     private _reflectedDateAttrs: { [name: string]: string } = {};
     /* Dates parsed from attributes and the zone used for parsing; used to re-parse when the gantt's zone becomes known. */
@@ -47,7 +54,7 @@ export class GanttStepBase extends LitElement {
         const zone = this.getZone();
         GanttStepBase.DATE_ATTRIBUTES.forEach(name => {
             const parsed = this._parsedDates[name];
-            if (parsed && parsed.date === (this as any)[name]) {
+            if (parsed && parsed.date === this[name]) {
                 if (parsed.zone !== zone) {
                     this.parseDateAttribute(name, this.getAttribute(name));
                 }
@@ -59,12 +66,12 @@ export class GanttStepBase extends LitElement {
 
     attributeChangedCallback(name: string, oldValue: string, value: string) {
         super.attributeChangedCallback(name, oldValue, value);
-        if (GanttStepBase.DATE_ATTRIBUTES.indexOf(name) >= 0 && value !== this._reflectedDateAttrs[name]) {
+        if (isDateAttribute(name) && value !== this._reflectedDateAttrs[name]) {
             this.parseDateAttribute(name, value);
         }
     }
 
-    updated(changedProperties: any) {
+    updated(changedProperties: PropertyValues) {
         super.updated(changedProperties);
         GanttStepBase.DATE_ATTRIBUTES.forEach(name => {
             if (changedProperties.has(name)) {
@@ -79,22 +86,23 @@ export class GanttStepBase extends LitElement {
      * before the script runs), so fall back to its 'zone' attribute and then to the gantt's default zone.
      */
     public getZone(): string {
-        const gantt: any = this.closest('gantt-element');
+        const gantt = this.closest('gantt-element');
         if (!gantt) {
             return undefined;
         }
+        // zone is undefined while the gantt element isn't upgraded yet
         return gantt.zone || gantt.getAttribute('zone') || DEFAULT_ZONE;
     }
 
-    private parseDateAttribute(name: string, value: string) {
+    private parseDateAttribute(name: DateAttribute, value: string) {
         const zone = this.getZone();
         const date = (value) ? parseDateTime(value, zone) : null;
         this._parsedDates[name] = { date, zone };
-        (this as any)[name] = date;
+        this[name] = date;
     }
 
-    private reflectDateAttribute(name: string) {
-        const date: Date = (this as any)[name];
+    private reflectDateAttribute(name: DateAttribute) {
+        const date: Date = this[name];
         let value: string = null;
         if (date instanceof Date && !isNaN(date.getTime())) {
             const zone = this.getZone();

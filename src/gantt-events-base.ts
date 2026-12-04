@@ -38,7 +38,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
    * backup are handled with ignoreMouseEvents boolean flag. */
   ignoreMouseEventsMaxTime: number = 1000; // ms
   ignoreMouseEvents: boolean = false;
-  ignoreMouseEventsId: any;
+  ignoreMouseEventsId: ReturnType<typeof setTimeout>;
 
   /** autoScrollStepSize defiens how many pixels to scroll automatically when moving to container edges. */
   autoScrollStepSize: number = 10;
@@ -46,8 +46,8 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   autoScrollAreaSize: number = 5;
 
   _eventTargetStep: GanttStepElement;
-  touchStartTapTimeoutId: any;
-  touchStartTimeoutId: any;
+  touchStartTapTimeoutId: ReturnType<typeof setTimeout>;
+  touchStartTimeoutId: ReturnType<typeof setTimeout>;
   movePoint: [number, number];
   capturePoint: [number, number];
   capturePointLeftPercentage: string;
@@ -112,7 +112,6 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       this.addEventListener('touchend', this._handleTouchEnd);
       // Listen to touchmove at once to notice scrolling inside ignoreTouchTimeWindow.
       this.addEventListener('touchmove', this._handleTouchMove);
-      const self = this;
       if (this.ignoreTouchTimeWindow > 0) {
         this.touchStartTimeoutId = setTimeout(() => this.activateStepTouch(), this.ignoreTouchTimeWindow);
       } else {
@@ -120,16 +119,15 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
         this.activateStepTouch();
       }
       this.touchStartTapTimeoutId = setTimeout(() => {
-        self.insideTapTimeWindow = false;
+        this.insideTapTimeWindow = false;
       }, this.tapTimeWindow);
 
     } else if(event.target === this) {
       this.touching = true;
       this.setEventCapturePoint(event, null);
       this.addEventListener('touchend', this._handleTouchEnd);
-      const self = this;
       this.touchStartTapTimeoutId = setTimeout(() => {
-        self.insideTapTimeWindow = false;
+        this.insideTapTimeWindow = false;
       }, this.tapTimeWindow);
       this.addEventListener('touchmove', this._handleTouchMove);
       this.addEventListener('touchcancel', this._handleTouchCancel);
@@ -158,17 +156,16 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     if(!this.touching || this.isInsideTouchTimeWindow()) {
       this._doHandleTouchEnd(() => {});
     } else {
-      const self = this;
       this._doHandleTouchEnd(() => {
-        if (self.insideTapTimeWindow && !self.hasMovedSinceCapture() && (!(event.target instanceof GanttStepElement)
-          || self._eventTargetStep === self.findStepByAnotherStepEvent(self._eventTargetStep, event))) {
-            self._handleTap(event);
+        if (this.insideTapTimeWindow && !this.hasMovedSinceCapture() && (!(event.target instanceof GanttStepElement)
+          || this._eventTargetStep === this.findStepByAnotherStepEvent(this._eventTargetStep, event))) {
+            this._handleTap(event);
         } else if(!this.isInsideTouchTimeWindow()) {
-          if(self.insideTapTimeWindow && event.target instanceof GanttStepElement) {
+          if(this.insideTapTimeWindow && event.target instanceof GanttStepElement) {
             // this is not done yet at this point because move event handler is not enabled when insideTapTimeWindow=true
-            self.handleMoveOrResize(event);
+            this.handleMoveOrResize(event);
           }
-          self.handleMouseOrTouchUp(event);
+          this.handleMouseOrTouchUp(event);
         }
       });
     }
@@ -378,8 +375,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
 
   private deferredResetIgnoreMouseEvents() {
     clearTimeout(this.ignoreMouseEventsId);
-    const self = this;
-    this.ignoreMouseEventsId = setTimeout(() => self.ignoreMouseEvents = false, this.ignoreMouseEventsMaxTime);
+    this.ignoreMouseEventsId = setTimeout(() => this.ignoreMouseEvents = false, this.ignoreMouseEventsMaxTime);
   }
 
   private endMouseEvent() {
