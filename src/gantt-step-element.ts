@@ -78,8 +78,8 @@ export class GanttStepElement extends GanttSubStepsBase {
             max-width: 100%;
         }
 
-        :host([resizablesteps][resizable]:not(.has-sub-steps)):before,
-        :host([resizablesteps]) ::slotted(gantt-step-element[resizable]):before {
+        :host([resizablesteps]:not([resizablesteps="false"])[resizable]:not([resizable="false"]):not(.has-sub-steps)):before,
+        :host([resizablesteps]:not([resizablesteps="false"])) ::slotted(gantt-step-element[resizable]:not([resizable="false"])):before {
             content: "";
             position: absolute;
             top: 0;
@@ -88,8 +88,8 @@ export class GanttStepElement extends GanttSubStepsBase {
             height: 100%;
             cursor: e-resize;
           }
-          :host([resizablesteps][resizable]:not(.has-sub-steps)):after,
-          :host([resizablesteps]) ::slotted(gantt-step-element[resizable]):after {
+          :host([resizablesteps]:not([resizablesteps="false"])[resizable]:not([resizable="false"]):not(.has-sub-steps)):after,
+          :host([resizablesteps]:not([resizablesteps="false"])) ::slotted(gantt-step-element[resizable]:not([resizable="false"])):after {
               content: "";
               position: absolute;
               right: 0;

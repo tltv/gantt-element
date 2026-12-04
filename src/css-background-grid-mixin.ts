@@ -1,15 +1,7 @@
 import { LitElement } from 'lit';
 import { Constructor } from './util/mixin.js';
+import { presentUnlessFalse, trueUnlessFalse } from './util/converters.js';
 import { property } from 'lit/decorators.js';
-
-/*
- * Boolean attribute that can also be turned off with the value "false"
- * (e.g. backgroundgridenabled="false"). Lit's Boolean type treats any
- * present attribute as true.
- */
-const booleanAttributeConverter = {
-    fromAttribute: (value: string | null): boolean => value !== null && value.toLowerCase() !== 'false',
-};
 
 
 export interface BackgroundGridInterface {
@@ -25,8 +17,8 @@ export interface BackgroundGridInterface {
 export const BackgroundGridMixin = <T extends Constructor<LitElement>>(base: T) => {
     class BackgroundGridMixin extends base implements BackgroundGridInterface {
 
-        @property({ converter: booleanAttributeConverter }) backgroundGridEnabled = true;
-        @property({ converter: booleanAttributeConverter }) useAlwaysPxSizeInBackground = false;
+        @property({ converter: trueUnlessFalse }) backgroundGridEnabled = true;
+        @property({ converter: presentUnlessFalse }) useAlwaysPxSizeInBackground = false;
 
         _bgcontainer: HTMLElement;
 

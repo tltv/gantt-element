@@ -6,6 +6,7 @@ import { GanttStepElement } from './gantt-step-element.js';
 import { GanttEventsBase } from './gantt-events-base.js';
 import { BackgroundGridMixin } from './css-background-grid-mixin.js';
 import {getElementHeightWithMargin, DEFAULT_ZONE, logDebug} from "./util/ganttUtil.js";
+import { presentUnlessFalse, trueUnlessFalse } from './util/converters.js';
 
 
 /**
@@ -57,16 +58,16 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
   @property({ reflect: true}) 
   public locale: string = "en-US";
   @property({ reflect: true, type: Number }) firstDayOfWeek: number = 1; // sunday;
-  @property({ reflect: true, type: Boolean  }) twelveHourClock: boolean = false;
+  @property({ reflect: true, converter: presentUnlessFalse }) twelveHourClock: boolean = false;
 
-  @property({ type: Boolean }) monthRowVisible: boolean = true;
-  @property({ type: Boolean }) yearRowVisible: boolean = true;
+  @property({ converter: trueUnlessFalse }) monthRowVisible: boolean = true;
+  @property({ converter: trueUnlessFalse }) yearRowVisible: boolean = true;
   @property({ attribute: false }) monthNames: string[];
   @property({ attribute: false }) weekdayNames: string[];
   /** Log diagnostic messages of the gantt and its steps to the browser console. */
-  @property({ type: Boolean }) debug: boolean = false;
+  @property({ converter: presentUnlessFalse }) debug: boolean = false;
   /* Show current day highlighted in the timeline and current time as a vertical line in the content. */
-  @property({ type: Boolean }) currentTimeVisible: boolean = false;
+  @property({ converter: presentUnlessFalse }) currentTimeVisible: boolean = false;
 
   private _currentTimeTimer: number = null;
   private _lastCurrentTimeHour: number = null;

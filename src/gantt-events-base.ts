@@ -5,6 +5,7 @@ import * as GanttUtil from './util/ganttUtil.js';
 import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js';
 import { GanttStepsBase } from './gantt-steps-base.js';
 import { formatDateTime, getElementHeightWithMargin, logDebug } from './util/ganttUtil.js';
+import { trueUnlessFalse } from './util/converters.js';
 
 export interface GanttEventsInterface {
   movableSteps: boolean;
@@ -24,9 +25,9 @@ declare global {
 
 export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implements GanttEventsInterface {
 
-  @property({ reflect: true, type: Boolean }) movableSteps: boolean = true;
-  @property({ reflect: true, type: Boolean }) resizableSteps: boolean = true;
-  @property({ reflect: true, type: Boolean }) movableStepsBetweenRows: boolean = true;
+  @property({ reflect: true, converter: trueUnlessFalse }) movableSteps: boolean = true;
+  @property({ reflect: true, converter: trueUnlessFalse }) resizableSteps: boolean = true;
+  @property({ reflect: true, converter: trueUnlessFalse }) movableStepsBetweenRows: boolean = true;
   @property({ reflect: true, type: Boolean }) touching: boolean = false;
 
   /** Tap time window defines the maximum time in milliseconds to detect a touch as a tap after touchStart event is triggered. */

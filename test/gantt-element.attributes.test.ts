@@ -45,9 +45,44 @@ describe('attributes', () => {
     expect(gantt.getAttribute('end')).toBe('2020-04-30');
     expect(gantt.getAttribute('zone')).toBe('Asia/Tokyo');
     expect(gantt.getAttribute('locale')).toBe('fi-FI');
-    expect(gantt.hasAttribute('twelvehourclock')).toBe(true);
-    expect(gantt.hasAttribute('movablesteps')).toBe(false);
-    expect(gantt.hasAttribute('resizablesteps')).toBe(true);
+    expect(gantt.getAttribute('twelvehourclock')).toBe('');
+    // Options that are on by default reflect "false" instead of removing the attribute.
+    expect(gantt.getAttribute('movablesteps')).toBe('false');
+    expect(gantt.getAttribute('resizablesteps')).toBe('');
+  });
+
+  test.each([
+    ['monthrowvisible', 'monthRowVisible'],
+    ['yearrowvisible', 'yearRowVisible'],
+    ['movablesteps', 'movableSteps'],
+    ['resizablesteps', 'resizableSteps'],
+    ['movablestepsbetweenrows', 'movableStepsBetweenRows'],
+    ['backgroundgridenabled', 'backgroundGridEnabled'],
+  ] as const)('%s="false" turns the option off', async (attribute, property) => {
+    const gantt = await fixture({ ...APRIL_2020 }, [], { attrs: { [attribute]: 'false' } });
+    expect(gantt[property]).toBe(false);
+    gantt.setAttribute(attribute, '');
+    expect(gantt[property]).toBe(true);
+    gantt.removeAttribute(attribute);
+    expect(gantt[property]).toBe(true); // a missing attribute keeps the default
+  });
+
+  test('row visibility attributes hide the timeline rows', async () => {
+    const gantt = await fixture({ ...APRIL_2020 }, [], { attrs: { monthrowvisible: 'false', yearrowvisible: 'false' } });
+    expect(timelineOf(gantt).monthRowVisible).toBe(false);
+    expect(timelineOf(gantt).yearRowVisible).toBe(false);
+  });
+
+  test.each([
+    ['twelvehourclock', 'twelveHourClock'],
+    ['currenttimevisible', 'currentTimeVisible'],
+    ['debug', 'debug'],
+    ['usealwayspxsizeinbackground', 'useAlwaysPxSizeInBackground'],
+  ] as const)('%s="false" keeps the option off', async (attribute, property) => {
+    const gantt = await fixture({ ...APRIL_2020 }, [], { attrs: { [attribute]: 'false' } });
+    expect(gantt[property]).toBe(false);
+    gantt.setAttribute(attribute, '');
+    expect(gantt[property]).toBe(true);
   });
 
   test('boolean attributes', async () => {

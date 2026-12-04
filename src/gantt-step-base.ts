@@ -1,6 +1,7 @@
 import { LitElement, PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { DEFAULT_ZONE, formatDateTime, parseDateTime } from './util/ganttUtil.js';
+import { trueUnlessFalse } from './util/converters.js';
 
 /* Step attributes holding dates: wall times in the gantt's time zone. */
 type DateAttribute = 'start' | 'end';
@@ -13,8 +14,8 @@ export class GanttStepBase extends LitElement {
 
     @property({ reflect: true }) public caption: string;
     /* Step level 'resizable' property. Gantt level 'resizableSteps' overrides this, but this property should always keep "user's" value. */
-    @property({ reflect: true, type: Boolean }) public resizable: boolean = true;
-    @property({ reflect: true, type: Boolean }) public movable: boolean = true;
+    @property({ reflect: true, converter: trueUnlessFalse }) public resizable: boolean = true;
+    @property({ reflect: true, converter: trueUnlessFalse }) public movable: boolean = true;
     /* Unique id. if not given, uid will match position automatically. Substep gets prefix from owner uid: <owner.uid>-<uid> */
     @property() public uid: string;
 
@@ -128,7 +129,7 @@ export class GanttStepBase extends LitElement {
     @property({ reflect: true, type: Boolean }) public resizing: boolean;
     @property({ reflect: true, type: Boolean }) public moving: boolean;
     /* Should be in sync with Gantt's 'resizableSteps' property. */
-    @property({ reflect: true, type: Boolean }) public resizableSteps: boolean = true;
+    @property({ reflect: true, converter: trueUnlessFalse }) public resizableSteps: boolean = true;
 
     protected updateLeft() {
         this.style.setProperty('--gantt-step-left', this.stepLeft);
