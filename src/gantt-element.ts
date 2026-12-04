@@ -2,10 +2,10 @@ import { LitElement, html, css } from 'lit';
 import {property, customElement} from 'lit/decorators.js';
 import { Resolution } from 'tltv-timeline-element/dist/src/model/Resolution.js';
 import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js';
-import { GanttStepElement } from './gantt-step-element';
-import { GanttEventsBase } from './gantt-events-base';
-import { BackgroundGridMixin } from './css-background-grid-mixin';
-import {getElementHeightWithMargin, DEFAULT_ZONE} from "./util/ganttUtil";
+import { GanttStepElement } from './gantt-step-element.js';
+import { GanttEventsBase } from './gantt-events-base.js';
+import { BackgroundGridMixin } from './css-background-grid-mixin.js';
+import {getElementHeightWithMargin, DEFAULT_ZONE} from "./util/ganttUtil.js";
 
 
 @customElement('gantt-element')

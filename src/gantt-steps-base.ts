@@ -1,12 +1,12 @@
 import { LitElement } from 'lit';
 import { property } from 'lit/decorators.js';
 import { query } from 'lit-element/decorators.js';
-import { GanttStepElement } from './gantt-step-element';
-import { GanttSubStepsBase } from './gantt-substeps-base';
+import { GanttStepElement } from './gantt-step-element.js';
+import { GanttSubStepsBase } from './gantt-substeps-base.js';
 import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js';
 import 'tltv-timeline-element/dist/src/timeline-element.js';
-import { GanttScrollerMixin } from './gantt-scroller-mixin';
-import {getElementHeightWithMargin} from "./util/ganttUtil";
+import { GanttScrollerMixin } from './gantt-scroller-mixin.js';
+import {getElementHeightWithMargin} from "./util/ganttUtil.js";
 
 export interface GanttStepsInterface {
     _steps: Array<GanttStepElement>;

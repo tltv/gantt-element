@@ -1,13 +1,13 @@
 import { LitElement } from 'lit';
 import { property } from 'lit/decorators.js';
 import { query } from 'lit-element/decorators.js';
-import { GanttTimelineMixin } from './gantt-timeline-mixin';
-import { GanttStepElement } from './gantt-step-element';
-import * as GanttUtil from './util/ganttUtil';
+import { GanttTimelineMixin } from './gantt-timeline-mixin.js';
+import { GanttStepElement } from './gantt-step-element.js';
+import * as GanttUtil from './util/ganttUtil.js';
 import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js';
-import { GanttStepsBase } from './gantt-steps-base';
+import { GanttStepsBase } from './gantt-steps-base.js';
 import { format, formatInTimeZone } from 'date-fns-tz';
-import { getElementHeightWithMargin } from './util/ganttUtil';
+import { getElementHeightWithMargin } from './util/ganttUtil.js';
 
 export interface GanttEventsInterface {
   movableSteps: boolean;

@@ -1,16 +1,21 @@
 {
   "compilerOptions": {
-    "outDir": "./dist/src/",
-    "sourceMap": true,
+    // Library build: ES modules + declarations in dist/src (consumers import
+    // tltv-gantt-element/dist/src/gantt-element.js, e.g. gantt-flow).
+    "rootDir": "./src",
+    "outDir": "./dist/src",
     "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "target": "ES2021",
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2021", "DOM", "DOM.Iterable"],
     "noImplicitAny": true,
-    "module": "es2015",
-    "target": "es2017",
-    "jsx": "react",
-    "allowJs": true,
-    "experimentalDecorators": true,
-    "moduleResolution": "Node",
     "skipLibCheck": true,
+    // Lit 2 decorators. Class fields must not shadow Lit's reactive property accessors.
+    "experimentalDecorators": true,
+    "useDefineForClassFields": false
   },
-  "include": ["src/**/*"]
+  "include": ["src/**/*.ts"]
 }

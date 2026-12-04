@@ -1,9 +1,54 @@
-Gantt LitElement TypeScript web component
+# gantt-element
 
-Partly migrated from GWTGantt widget for Gantt component (Java/Vaadin Framework 8).
+`<gantt-element>` is a Gantt chart web component built with
+[Lit](https://lit.dev). Steps (`<gantt-step-element>`) are laid out in rows on
+a time zone aware timeline
+([tltv-timeline-element](https://github.com/tltv/timeline-element)) and can be
+moved and resized with the mouse or touch. It is used by the Vaadin
+[Gantt Flow](https://github.com/tltv/gantt-flow) add-on, and was originally
+migrated from the GWT Gantt widget of Vaadin Framework 8.
 
-Guide to how to use LitElements:
-https://lit-element.polymer-project.org/guide/use
+## Installation
+
+```sh
+npm install tltv-gantt-element
+```
+
+## Usage
+
+```js
+import 'tltv-gantt-element'; // registers <gantt-element> and <gantt-step-element>
+```
+
+```html
+<gantt-element resolution="Day" start="2020-04-01" end="2020-04-30" zone="Europe/Helsinki">
+  <gantt-step-element caption="Design" start="2020-04-02T00:00:00" end="2020-04-08T00:00:00"></gantt-step-element>
+  <gantt-step-element caption="Build" start="2020-04-08T00:00:00" end="2020-04-20T00:00:00"
+                      backgroundColor="lightgreen">
+    <gantt-step-element caption="Part 1" start="2020-04-08T00:00:00" end="2020-04-14T00:00:00"></gantt-step-element>
+  </gantt-step-element>
+</gantt-element>
+```
+
+Step `start`/`end` attributes are wall times in the gantt's time zone (`zone`,
+default `Europe/London`). The gantt dispatches `ganttStepClick`,
+`ganttBackgroundClick`, `ganttStepMove` and `ganttStepResize` events.
+
+The package is published as ES modules with TypeScript declarations in
+`dist/src`. Modules can also be imported directly, e.g.
+`tltv-gantt-element/dist/src/gantt-element.js`.
+
+## Development
+
+```sh
+npm install
+npm start        # demo page (index.html) on the Vite dev server
+npm run build    # library build with tsc to dist/src
+npm run watch    # tsc in watch mode
+```
+
+`dist/` is not committed; it is built by `npm run build`, and automatically
+by `npm pack` and `npm publish` (`prepack`).
 
 ## Testing
 

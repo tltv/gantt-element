@@ -1,7 +1,7 @@
 import { LitElement, html, css } from 'lit';
 import { property, customElement } from 'lit/decorators.js';
-import { GanttElement } from './gantt-element';
-import { GanttSubStepsBase } from './gantt-substeps-base';
+import { GanttElement } from './gantt-element.js';
+import { GanttSubStepsBase } from './gantt-substeps-base.js';
 
 @customElement('gantt-step-element')
 export class GanttStepElement extends GanttSubStepsBase {
