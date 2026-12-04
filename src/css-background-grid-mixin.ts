@@ -27,7 +27,6 @@ export const BackgroundGridMixin = <T extends Constructor<LitElement>>(base: T) 
         /** Size the background grid in pixels also when the timeline fits. */
         @property({ converter: presentUnlessFalse }) useAlwaysPxSizeInBackground = false;
 
-        /** @internal */
         _bgcontainer: HTMLElement;
 
         /** @internal */

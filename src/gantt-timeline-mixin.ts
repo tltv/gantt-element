@@ -6,7 +6,6 @@ import { whenReady } from './util/ganttUtil.js';
 
 
 export interface GanttTimelineInterface {
-    /** @internal */
     _timeline: TimelineElement;
     
     getTimeline(): Promise<TimelineElement>;
@@ -17,7 +16,6 @@ export interface GanttTimelineInterface {
 export const GanttTimelineMixin = <T extends Constructor<LitElement>>(base: T) => {
     class GanttTimelineMixin extends base implements GanttTimelineInterface {
 
-        /** @internal */
         @query('#timeline')
         _timeline: TimelineElement;
 

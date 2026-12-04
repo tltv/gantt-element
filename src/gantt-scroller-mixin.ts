@@ -4,7 +4,6 @@ import { query } from 'lit/decorators.js';
 
 
 export interface GanttScrollerInterface {
-    /** @internal */
     _container: HTMLDivElement;
     registerScrollElement(scrollElement: HTMLElement): void;
 }
@@ -12,18 +11,12 @@ export interface GanttScrollerInterface {
 export const GanttScrollerMixin = <T extends Constructor<LitElement>>(base: T) => {
     class GanttScrollerMixin extends base implements GanttScrollerInterface {
 
-        /** @internal */
         @query('#container') _container: HTMLDivElement;
 
-        /** @internal */
         _scrollElement: HTMLElement;
-        /** @internal */
         _handleScrollElementScroll: () => void;
-        /** @internal */
         _handleContainerScroll: () => void;
-        /** @internal */
         _pauseScrollElementScroll: ReturnType<typeof setTimeout>;
-        /** @internal */
         _pauseContainerScroll: ReturnType<typeof setTimeout>;
 
         /**
@@ -49,7 +42,6 @@ export const GanttScrollerMixin = <T extends Constructor<LitElement>>(base: T) =
             });
         }
 
-        /** @internal */
         _onHandleScrollElementScroll() {
             clearTimeout(this._pauseContainerScroll);
             if(this._scrollElement.scrollTop == this._container.scrollTop) {
@@ -62,7 +54,6 @@ export const GanttScrollerMixin = <T extends Constructor<LitElement>>(base: T) =
             this._pauseContainerScroll = setTimeout(() => this._container.addEventListener('scroll', this._handleContainerScroll), 50);
         }
 
-        /** @internal */
         _onHandleContainerScroll() {
             clearTimeout(this._pauseScrollElementScroll);
             if(this._scrollElement.scrollTop == this._container.scrollTop) {

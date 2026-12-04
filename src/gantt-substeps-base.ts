@@ -41,7 +41,6 @@ export class GanttSubStepsBase extends GanttStepBase {
         logDebug(this, `GanttSubStepsBase.handleSlotchange ended with ${this._substeps.length} step(s)`);
     }
 
-    /** @internal */
     _setupForSubStep() {
         const parent = this.parentElement;
         this.substep = parent instanceof GanttStepElement;
