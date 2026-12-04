@@ -4,9 +4,7 @@
 [Lit](https://lit.dev). Steps (`<gantt-step-element>`) are laid out in rows on
 a time zone aware timeline
 ([tltv-timeline-element](https://github.com/tltv/timeline-element)) and can be
-moved and resized with the mouse or touch. It is used by the Vaadin
-[Gantt Flow](https://github.com/tltv/gantt-flow) add-on, and was originally
-migrated from the GWT Gantt widget of Vaadin Framework 8.
+moved and resized with the mouse or touch.
 
 ## Installation
 
@@ -173,3 +171,13 @@ also in Chromium only.
 
 Tests marked `test.fails` document known issues; they start failing (and
 should be turned into normal tests) once the issue is fixed.
+
+## Background
+
+The component is used by the Vaadin
+[Gantt Flow](https://github.com/tltv/gantt-flow) add-on. It was originally
+migrated from the GWT Gantt widget of Vaadin Framework 8.
+
+## License
+
+[MIT](LICENSE)
