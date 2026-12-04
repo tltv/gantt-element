@@ -4,7 +4,7 @@ All notable changes to `tltv-gantt-element` are documented here. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.37] - 2026-12-04
 
 ### Changed
 
@@ -71,7 +71,7 @@ project follows [Semantic Versioning](https://semver.org/).
 Changes before 1.0.34 are not listed here; see the
 [commit history](https://github.com/tltv/gantt-element/commits/master).
 
-[Unreleased]: https://github.com/tltv/gantt-element/compare/v1.0.36...HEAD
+[1.0.37]: https://github.com/tltv/gantt-element/compare/v1.0.36...v1.0.37
 [1.0.36]: https://github.com/tltv/gantt-element/compare/v1.0.35...v1.0.36
 [1.0.35]: https://github.com/tltv/gantt-element/compare/v1.0.34...v1.0.35
 [1.0.34]: https://github.com/tltv/gantt-element/compare/v1.0.33...v1.0.34
