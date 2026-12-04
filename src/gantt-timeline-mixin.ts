@@ -1,5 +1,5 @@
 import { LitElement } from 'lit';
-import { query } from 'lit-element/decorators.js';
+import { query } from 'lit/decorators.js';
 import { TimelineElement } from 'tltv-timeline-element/dist/src/timeline-element.js';
 import { whenReady } from './util/ganttUtil.js';
 

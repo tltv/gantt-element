@@ -8,11 +8,20 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **`lit` is now a peer dependency** (`^2.8.0 || ^3.0.0`).
 - Requires `tltv-timeline-element` 1.1.2.
+- Diagnostic console logging is off by default.
+- `monthNames` and `weekdayNames` are properties only, not attributes.
+
+### Added
+
+- `debug` attribute and property.
+- TypeScript: `document.querySelector('gantt-element')` returns a `GanttElement`.
 
 ### Fixed
 
 - Moving a step by whole days reported times like 23:59:59.
+- The gantt kept observing its size after it was removed from the page.
 
 ## [1.0.37] - 2026-12-04
 

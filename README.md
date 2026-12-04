@@ -11,8 +11,12 @@ migrated from the GWT Gantt widget of Vaadin Framework 8.
 ## Installation
 
 ```sh
-npm install tltv-gantt-element
+npm install tltv-gantt-element lit
 ```
+
+[Lit](https://lit.dev) is a peer dependency: Lit 2.8+ and Lit 3 are supported, so
+the gantt shares the Lit version of your application instead of bundling its
+own copy.
 
 ## Usage
 
@@ -32,7 +36,8 @@ import 'tltv-gantt-element'; // registers <gantt-element> and <gantt-step-elemen
 
 Step `start`/`end` attributes are wall times in the gantt's time zone (`zone`,
 default `Europe/London`). The gantt dispatches `ganttStepClick`,
-`ganttBackgroundClick`, `ganttStepMove` and `ganttStepResize` events.
+`ganttBackgroundClick`, `ganttStepMove` and `ganttStepResize` events. Set the
+`debug` attribute to log diagnostic messages to the browser console.
 
 The package is published as ES modules with TypeScript declarations in
 `dist/src`. Modules can also be imported directly, e.g.
