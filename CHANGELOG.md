@@ -4,7 +4,7 @@ All notable changes to `tltv-gantt-element` are documented here. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-04
 
 ### Changed
 
@@ -30,6 +30,20 @@ project follows [Semantic Versioning](https://semver.org/).
 - The gantt kept observing its size after it was removed from the page.
 - Boolean attributes such as `movablesteps="false"` or `twelvehourclock="false"`
   did not turn the option off.
+
+### Development
+
+- Releases are published to npm from version tags by a GitHub workflow.
+
+### Upgrading from 1.0.x
+
+- Install `lit` if your project doesn't have it (npm 7 and later install it
+  automatically).
+- Set `monthNames` and `weekdayNames` as properties.
+- Code that used undocumented members must switch to the public API. The
+  Vaadin Gantt Flow add-on keeps working.
+- CSS attribute selectors such as `[movablesteps]` now also match the value
+  `"false"`.
 
 ## [1.0.37] - 2026-12-04
 
@@ -98,7 +112,7 @@ project follows [Semantic Versioning](https://semver.org/).
 Changes before 1.0.34 are not listed here; see the
 [commit history](https://github.com/tltv/gantt-element/commits/master).
 
-[Unreleased]: https://github.com/tltv/gantt-element/compare/v1.0.37...HEAD
+[1.1.0]: https://github.com/tltv/gantt-element/compare/v1.0.37...v1.1.0
 [1.0.37]: https://github.com/tltv/gantt-element/compare/v1.0.36...v1.0.37
 [1.0.36]: https://github.com/tltv/gantt-element/compare/v1.0.35...v1.0.36
 [1.0.35]: https://github.com/tltv/gantt-element/compare/v1.0.34...v1.0.35
