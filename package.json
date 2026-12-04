@@ -19,7 +19,8 @@
   "files": [
     "dist/src",
     "src",
-    "custom-elements.json"
+    "custom-elements.json",
+    "CHANGELOG.md"
   ],
   "sideEffects": [
     "./dist/src/gantt-element.js",
