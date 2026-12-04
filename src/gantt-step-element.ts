@@ -33,9 +33,6 @@ export class GanttStepElement extends GanttSubStepsBase {
             /* Swipes over a step scroll both ways; within ignoreTouchTimeWindow touch
                moves are left to the browser, after it the gantt moves the step. */
             touch-action: pan-x pan-y;
-            -ms-touch-action: pan-x pan-y;
-            -webkit-border-radius: 3px;
-            -moz-border-radius: 3px;
             border-radius: 3px;
             box-shadow: 2px 0 3px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.07);
             background-color: var(--gantt-step-background-color);
@@ -248,4 +245,10 @@ export class GanttStepElement extends GanttSubStepsBase {
         this.getGanttElement().then(gantt => gantt.handleMouseDown(event));
     }
     
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'gantt-step-element': GanttStepElement;
+  }
 }

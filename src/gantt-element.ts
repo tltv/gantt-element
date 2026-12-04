@@ -5,7 +5,7 @@ import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js
 import { GanttStepElement } from './gantt-step-element.js';
 import { GanttEventsBase } from './gantt-events-base.js';
 import { BackgroundGridMixin } from './css-background-grid-mixin.js';
-import {getElementHeightWithMargin, DEFAULT_ZONE} from "./util/ganttUtil.js";
+import {getElementHeightWithMargin, DEFAULT_ZONE, logDebug} from "./util/ganttUtil.js";
 
 
 /**
@@ -65,8 +65,10 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
 
   @property({ type: Boolean }) monthRowVisible: boolean = true;
   @property({ type: Boolean }) yearRowVisible: boolean = true;
-  @property() monthNames: string[];
-  @property() weekdayNames: string[];
+  @property({ attribute: false }) monthNames: string[];
+  @property({ attribute: false }) weekdayNames: string[];
+  /** Log diagnostic messages of the gantt and its steps to the browser console. */
+  @property({ type: Boolean }) debug: boolean = false;
   /* Show current day highlighted in the timeline and current time as a vertical line in the content. */
   @property({ type: Boolean }) currentTimeVisible: boolean = false;
 
@@ -110,18 +112,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
         overflow-x: hidden;
         overflow-y: auto;
         
-        background: var(--grid-line-color);
-        /* Webkit (Safari/Chrome 10) */
-        background: -webkit-gradient(linear, left top, right top, color-stop(1px, var(--grid-line-color)), color-stop(0, transparent)), -webkit-gradient(linear, left top, left bottom, color-stop(1px, var(--grid-line-color)), color-stop(0, transparent));
-        /* Webkit (Chrome 11+) */
-        background: -webkit-linear-gradient(var(--grid-line-color) 1px, transparent 0px), -webkit-linear-gradient(0deg, var(--grid-line-color) 1px, transparent 0px);
-        /* Mozilla Firefox */
-        background: -moz-linear-gradient(var(--grid-line-color) 1px, transparent 0px), -moz-linear-gradient(0deg, var(--grid-line-color) 1px, transparent 0px);
-        /* IE10 Consumer Preview */
-        background: -ms-linear-gradient(0deg, var(--grid-line-color) 1.1px, transparent 0px), -ms-linear-gradient(90deg, var(--grid-line-color) 1.1px, transparent 0px);
-        /* Opera */
-        background: -o-linear-gradient(var(--grid-line-color) 1px, transparent 0px), -o-linear-gradient(90deg, var(--grid-line-color) 1px, transparent 0px);
-        /* W3C Markup, IE10 Release Preview */
+        /* Background grid; its size and position are set by updateContainerStyle(). */
         background: linear-gradient(0deg, var(--grid-line-color) 1px, transparent 0px), linear-gradient(90deg, var(--grid-line-color) 1.1px, transparent 0px);
         
         background-attachment: local;
@@ -225,10 +216,15 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
   connectedCallback() {
     super.connectedCallback();
     this.updateCurrentTimeTimer();
+    if (this.hasUpdated) {
+      // Observing starts in firstUpdated(); resume when the gantt is attached again.
+      this._resizeObserver.observe(this);
+    }
   }
 
   disconnectedCallback() {
     this.stopCurrentTimeTimer();
+    this._resizeObserver.disconnect();
     super.disconnectedCallback();
   }
 
@@ -329,7 +325,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
 
   public updateContentHeight() {
     const heightOfSteps = this._steps.map(step => getElementHeightWithMargin(step)).reduce((a, b) => a + b);
-    console.log(`GanttElement.updateContentHeight calculated ${heightOfSteps}px height for content by steps`);
+    logDebug(this, `GanttElement.updateContentHeight calculated ${heightOfSteps}px height for content by steps`);
     this.getContent().style.height = heightOfSteps + 'px';
   }
 
@@ -546,5 +542,11 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
 
   private _handleGanttMouseDown(event: MouseEvent) {
     this.handleMouseDown(event);
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'gantt-element': GanttElement;
   }
 }

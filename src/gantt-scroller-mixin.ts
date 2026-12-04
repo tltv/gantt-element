@@ -1,5 +1,5 @@
 import { LitElement } from 'lit';
-import { query } from 'lit-element/decorators.js';
+import { query } from 'lit/decorators.js';
 
 type Constructor<T = object> = {
     new(...args: any[]): T;

@@ -1,14 +1,15 @@
 import { property } from 'lit/decorators.js';
 import { GanttStepElement } from './gantt-step-element.js';
 import { GanttStepBase } from './gantt-step-base.js';
+import { logDebug } from './util/ganttUtil.js';
 import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js';
 import { TimelineElement } from 'tltv-timeline-element/dist/src/timeline-element.js';
 
 
 export class GanttSubStepsBase extends GanttStepBase {
 
-    @property() public substep: boolean = false;
-    @property() public owner: GanttStepElement;
+    @property({ attribute: false }) public substep: boolean = false;
+    @property({ attribute: false }) public owner: GanttStepElement;
 
     protected _substeps: Array<GanttStepElement> = [];
 
@@ -34,7 +35,7 @@ export class GanttSubStepsBase extends GanttStepBase {
         if(!this._substeps.length) {
             this._setupForSubStep();
         }
-        console.log(`GanttSubStepsBase.handleSlotchange ended with ${this._substeps.length} step(s)`);
+        logDebug(this, `GanttSubStepsBase.handleSlotchange ended with ${this._substeps.length} step(s)`);
     }
 
     _setupForSubStep() {

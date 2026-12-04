@@ -1,11 +1,10 @@
-import { property } from 'lit/decorators.js';
-import { query } from 'lit-element/decorators.js';
+import { property, query } from 'lit/decorators.js';
 import { GanttTimelineMixin } from './gantt-timeline-mixin.js';
 import { GanttStepElement } from './gantt-step-element.js';
 import * as GanttUtil from './util/ganttUtil.js';
 import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js';
 import { GanttStepsBase } from './gantt-steps-base.js';
-import { formatDateTime, getElementHeightWithMargin } from './util/ganttUtil.js';
+import { formatDateTime, getElementHeightWithMargin, logDebug } from './util/ganttUtil.js';
 
 export interface GanttEventsInterface {
   movableSteps: boolean;
@@ -265,7 +264,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
 
   private _handleMouseUpOutside(event: MouseEvent) {
     if(!window.GanttElementEvents) {
-      console.error("Attempted to end Gantt mouse events without window.GanttElementEvents target gantt element");
+      console.warn("Attempted to end Gantt mouse events without window.GanttElementEvents target gantt element");
       return;
     }
     const target = window.GanttElementEvents;
@@ -346,10 +345,10 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     }
 
     if (this._eventTargetStep.resizing) {
-      console.log("Resizing done");
+      logDebug(this, "Resizing done");
       this.internalMoveOrResizeCompleted(this._eventTargetStep, null, false, event);
     } else if (this._eventTargetStep.moving) {
-      console.log("Moving done");
+      logDebug(this, "Moving done");
       this.moveCompleted(this._eventTargetStep, GanttUtil.getPageY(event, this._container), event);
     } else {
       this.resetStepPosition(this._eventTargetStep);

@@ -4,6 +4,25 @@ All notable changes to `tltv-gantt-element` are documented here. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **`lit` is now a peer dependency** (`^2.8.0 || ^3.0.0`).
+- Requires `tltv-timeline-element` 1.1.2.
+- Diagnostic console logging is off by default.
+- `monthNames` and `weekdayNames` are properties only, not attributes.
+
+### Added
+
+- `debug` attribute and property.
+- TypeScript: `document.querySelector('gantt-element')` returns a `GanttElement`.
+
+### Fixed
+
+- Moving a step by whole days reported times like 23:59:59.
+- The gantt kept observing its size after it was removed from the page.
+
 ## [1.0.37] - 2026-12-04
 
 ### Changed
@@ -71,6 +90,7 @@ project follows [Semantic Versioning](https://semver.org/).
 Changes before 1.0.34 are not listed here; see the
 [commit history](https://github.com/tltv/gantt-element/commits/master).
 
+[Unreleased]: https://github.com/tltv/gantt-element/compare/v1.0.37...HEAD
 [1.0.37]: https://github.com/tltv/gantt-element/compare/v1.0.36...v1.0.37
 [1.0.36]: https://github.com/tltv/gantt-element/compare/v1.0.35...v1.0.36
 [1.0.35]: https://github.com/tltv/gantt-element/compare/v1.0.34...v1.0.35

@@ -53,6 +53,14 @@ function getMarginByComputedStyle(elem: HTMLElement): number {
     return size;
 }
 
+/** Logs a diagnostic message when the gantt element containing the given element (or the gantt itself) has `debug` set. */
+export function logDebug(element: Element, message: string): void {
+    const gantt = element.closest('gantt-element') as (Element & { debug?: boolean }) | null;
+    if (gantt?.debug) {
+        console.log(message);
+    }
+}
+
 /* Default time zone of the gantt (and its timeline) when the 'zone' property is not given. */
 export const DEFAULT_ZONE = "Europe/London";
 

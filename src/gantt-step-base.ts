@@ -116,7 +116,7 @@ export class GanttStepBase extends LitElement {
     @property() public stepWidth = "0px";
     @property() public stepLeft = "0px";
     @property() public stepHeight = "30px";
-    @property() public position: number;
+    @property({ attribute: false }) public position: number;
     @property({ reflect: true, type: Boolean }) public resizing: boolean;
     @property({ reflect: true, type: Boolean }) public moving: boolean;
     /* Should be in sync with Gantt's 'resizableSteps' property. */

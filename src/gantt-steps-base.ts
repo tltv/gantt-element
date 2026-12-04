@@ -1,11 +1,11 @@
 import { LitElement } from 'lit';
-import { query } from 'lit-element/decorators.js';
+import { query } from 'lit/decorators.js';
 import { GanttStepElement } from './gantt-step-element.js';
 import { GanttSubStepsBase } from './gantt-substeps-base.js';
 import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js';
 import 'tltv-timeline-element/dist/src/timeline-element.js';
 import { GanttScrollerMixin } from './gantt-scroller-mixin.js';
-import {getElementHeightWithMargin} from "./util/ganttUtil.js";
+import {getElementHeightWithMargin, logDebug} from "./util/ganttUtil.js";
 
 export interface GanttStepsInterface {
     _steps: Array<GanttStepElement>;
@@ -79,7 +79,7 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
         this._steps = slot.assignedElements({ flatten: true }).map(element => <GanttStepElement>element);
         this._steps.forEach((step, index) => step.position = index);
         this.initStepsYPosition();
-        console.log(`GanttElement.handleSlotchange ended with ${this._steps.length} step(s)`);
+        logDebug(this, `GanttElement.handleSlotchange ended with ${this._steps.length} step(s)`);
     }
 
     findStepIndexAt(topY: number): number {
@@ -117,7 +117,7 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
         }
 
         if (this.isBetween(newY, startTopY, startBottomY)) {
-            console.log("findStepElement returns same: Y " + newY + " between " + startTopY + "-" + startBottomY);
+            logDebug(this, "findStepElement returns same: Y " + newY + " between " + startTopY + "-" + startBottomY);
             return startFromStep;
         }
         const startIndex: number = this._steps.indexOf(startFromStep);
