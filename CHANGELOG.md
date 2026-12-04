@@ -1,0 +1,77 @@
+# Changelog
+
+All notable changes to `tltv-gantt-element` are documented here. The format
+is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
+project follows [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Changed
+
+- **Package is ES modules only** (`"type": "module"`) with an `exports` map;
+  deep imports from `dist/src/*` keep working.
+- `date-fns` and `date-fns-tz` are no longer dependencies.
+- Step dates in an hour skipped by a DST switch move forward, and in a repeated
+  hour resolve to the earlier time, like `java.time`.
+
+### Added
+
+- Custom Elements Manifest (`custom-elements.json`).
+
+### Fixed
+
+- Clicks, resizing and moving between rows were off inside a positioned or
+  scrolled parent element.
+- A long press on a step without moving threw an error.
+- Moving a step slightly shortened it in Safari.
+- A short touch drag was reported as a click and left the step out of place.
+- Swiping up or down over a step could move the step instead of scrolling.
+- Swiping sideways over a step did not scroll.
+- In fast touch mode (`ignoreTouchTimeWindow` 0), swiping over a step did not
+  always move it, and did not scroll when the step can't be moved.
+- `backgroundgridenabled="false"` and `usealwayspxsizeinbackground="false"`
+  did not turn the options off.
+- `firstdayofweek` set as an attribute was a string.
+- Step `start`/`end` attributes were not updated when the gantt's `zone`
+  changed.
+- `getTimeline()` could throw when the timeline was not ready yet.
+
+### Development
+
+- Real browser tests with Vitest and Playwright; Vite and `tsc` instead of
+  Webpack; ESLint; CI for pull requests. `dist/` is no longer committed.
+
+## [1.0.36] - 2026-12-03
+
+### Changed
+
+- Step `start`/`end` attributes are parsed and written in the gantt's time
+  zone (`zone`) instead of the browser's.
+- Requires `tltv-timeline-element` 1.0.26.
+
+### Fixed
+
+- Steps upgraded before the gantt element ignored the gantt's time zone.
+
+## [1.0.35] - 2026-12-01
+
+### Added
+
+- `Month` and `Year` resolutions.
+
+## [1.0.34] - 2026-11-30
+
+### Added
+
+- `currentTimeVisible`: highlights the current day in the timeline and shows
+  the current time as a line.
+
+## Earlier versions
+
+Changes before 1.0.34 are not listed here; see the
+[commit history](https://github.com/tltv/gantt-element/commits/master).
+
+[Unreleased]: https://github.com/tltv/gantt-element/compare/v1.0.36...HEAD
+[1.0.36]: https://github.com/tltv/gantt-element/compare/v1.0.35...v1.0.36
+[1.0.35]: https://github.com/tltv/gantt-element/compare/v1.0.34...v1.0.35
+[1.0.34]: https://github.com/tltv/gantt-element/compare/v1.0.33...v1.0.34
