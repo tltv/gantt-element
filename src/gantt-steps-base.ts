@@ -1,5 +1,4 @@
 import { LitElement } from 'lit';
-import { property } from 'lit/decorators.js';
 import { query } from 'lit-element/decorators.js';
 import { GanttStepElement } from './gantt-step-element.js';
 import { GanttSubStepsBase } from './gantt-substeps-base.js';
@@ -76,7 +75,7 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
     }
 
     handleSlotchange(e: Event) {
-        let slot: HTMLSlotElement = <HTMLSlotElement>e.target;
+        const slot: HTMLSlotElement = <HTMLSlotElement>e.target;
         this._steps = slot.assignedElements({ flatten: true }).map(element => <GanttStepElement>element);
         this._steps.forEach((step, index) => step.position = index);
         this.initStepsYPosition();
@@ -112,7 +111,7 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
     *         startFromBar element.
     */
     findStepElement(startFromStep: GanttStepElement, startTopY: number, startBottomY: number, newY: number, deltay: number): GanttStepElement {
-        let substep: boolean = startFromStep.substep;
+        const substep: boolean = startFromStep.substep;
         if (substep) {
             startFromStep = startFromStep.owner;
         }
@@ -121,7 +120,7 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
             console.log("findStepElement returns same: Y " + newY + " between " + startTopY + "-" + startBottomY);
             return startFromStep;
         }
-        let startIndex: number = this._steps.indexOf(startFromStep);
+        const startIndex: number = this._steps.indexOf(startFromStep);
         let stepCandidate: GanttStepElement;
         let i: number = startIndex;
         if (deltay > 0) {

@@ -1,4 +1,3 @@
-import { LitElement } from 'lit';
 import { property } from 'lit/decorators.js';
 import { query } from 'lit-element/decorators.js';
 import { GanttTimelineMixin } from './gantt-timeline-mixin.js';
@@ -6,7 +5,7 @@ import { GanttStepElement } from './gantt-step-element.js';
 import * as GanttUtil from './util/ganttUtil.js';
 import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js';
 import { GanttStepsBase } from './gantt-steps-base.js';
-import { format, formatInTimeZone } from 'date-fns-tz';
+import { formatInTimeZone } from 'date-fns-tz';
 import { getElementHeightWithMargin } from './util/ganttUtil.js';
 
 export interface GanttEventsInterface {
@@ -86,7 +85,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   }
 
   public firePendingMoveEvents() {
-    let events: Array<CustomEvent> = [];
+    const events: Array<CustomEvent> = [];
     events.push(...this.pendingMoveEvents);
     events.forEach(event => {
       this.pendingMoveEvents.splice(this.pendingMoveEvents.indexOf(event), 1);
@@ -115,7 +114,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       this.addEventListener('touchend', this._handleTouchEnd);
       // Listen to touchmove at once to notice scrolling inside ignoreTouchTimeWindow.
       this.addEventListener('touchmove', this._handleTouchMove);
-      let self = this;
+      const self = this;
       if (this.ignoreTouchTimeWindow > 0) {
         this.touchStartTimeoutId = setTimeout(() => this.activateStepTouch(), this.ignoreTouchTimeWindow);
       } else {
@@ -130,7 +129,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       this.touching = true;
       this.setEventCapturePoint(event, null);
       this.addEventListener('touchend', this._handleTouchEnd);
-      let self = this;
+      const self = this;
       this.touchStartTapTimeoutId = setTimeout(() => {
         self.insideTapTimeWindow = false;
       }, this.tapTimeWindow);
@@ -161,7 +160,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     if(!this.touching || this.isInsideTouchTimeWindow()) {
       this._doHandleTouchEnd(() => {});
     } else {
-      let self = this;
+      const self = this;
       this._doHandleTouchEnd(() => {
         if (self.insideTapTimeWindow && !self.hasMovedSinceCapture() && (!(event.target instanceof GanttStepElement)
           || self._eventTargetStep === self.findStepByAnotherStepEvent(self._eventTargetStep, event))) {
@@ -177,7 +176,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     }
   }
 
-  private _doHandleTouchEnd(operation: Function) {
+  private _doHandleTouchEnd(operation: () => void) {
     clearTimeout(this.touchStartTimeoutId);
     clearTimeout(this.touchStartTapTimeoutId);
 
@@ -270,7 +269,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       console.error("Attempted to end Gantt mouse events without window.GanttElementEvents target gantt element");
       return;
     }
-    let target = window.GanttElementEvents;
+    const target = window.GanttElementEvents;
     target.resetStepPosition(target._eventTargetStep);
     target.hideMoveElement();
     target.endMouseEvent();
@@ -312,8 +311,8 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     if (!this._eventTargetStep) { return false; }
 
     // calculate delta x and y by original position and the current one.
-    let deltax: number = GanttUtil.getPageX(event, this._container) - this.capturePoint[0];
-    let deltay: number = GanttUtil.getPageY(event, this._container) - this.capturePoint[1];
+    const deltax: number = GanttUtil.getPageX(event, this._container) - this.capturePoint[0];
+    const deltay: number = GanttUtil.getPageY(event, this._container) - this.capturePoint[1];
 
     if (this._eventTargetStep.resizing) {
       if (this.resizingFromLeft) {
@@ -381,7 +380,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
 
   private deferredResetIgnoreMouseEvents() {
     clearTimeout(this.ignoreMouseEventsId);
-    let self = this;
+    const self = this;
     this.ignoreMouseEventsId = setTimeout(() => self.ignoreMouseEvents = false, this.ignoreMouseEventsMaxTime);
   }
 
@@ -414,7 +413,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
 
   private calculateNewStepYPosition(step: GanttStepElement) {
     // calculate current 'top' value based on other steps.
-    var rowIndex = this.getSteps().indexOf(step);
+    const rowIndex = this.getSteps().indexOf(step);
     if(rowIndex > 0) {
       return parseInt(this.getSteps()[rowIndex-1].style.top, 10) + getElementHeightWithMargin(this.getSteps()[rowIndex-1]);
     } else if(this.getSteps().length > 1) {
@@ -493,7 +492,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     }
     this.moveElement.style.removeProperty('display');
 
-    let styleLeft: string = step.style.left;
+    const styleLeft: string = step.style.left;
     // use capturePointLeftPx as default
     let left: number = this.capturePointLeftPx;
     if (styleLeft && styleLeft.length > 2 && styleLeft.endsWith("px")) {
@@ -521,15 +520,13 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   * CSS attributes 'left' and 'width' are updated (unit in pixels).
   */
   private moveCompleted(step: GanttStepElement, y: number, event: Event) {
-    let deltay: number = this.movableStepsBetweenRows ? y - this.capturePoint[1] : 0;
-
-    let newPosition: GanttStepElement = this.findStepByAnotherStepEvent(step, event);
+    const newPosition: GanttStepElement = this.findStepByAnotherStepEvent(step, event);
     this.internalMoveOrResizeCompleted(step, newPosition, true, event);
   }
 
   private findStepByAnotherStepEvent(step: GanttStepElement, event: Event) :GanttStepElement {
-    let y = GanttUtil.getPageY(event, this._container);
-    let deltay: number = this.movableStepsBetweenRows ? y - this.capturePoint[1] : 0;
+    const y = GanttUtil.getPageY(event, this._container);
+    const deltay: number = this.movableStepsBetweenRows ? y - this.capturePoint[1] : 0;
     return this.findStepElement(step, this.capturePointTopRelativeToContentPx,
       (this.capturePointTopRelativeToContentPx + getElementHeightWithMargin(step)), y - this.getContainerPageTop(),
       deltay);
@@ -613,10 +610,10 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
 
   private moveStepPosition(step: GanttStepElement, newStepUid: string) {
     // avoid editing this._steps directly here (let LitElement do it automatically when DOM structure changes)
-    let steps = [...this._steps];
-    let movedOverStep = steps.find(step => step.uid === newStepUid);
-    let fromIndex = steps.indexOf(step);
-    let toIndex = steps.indexOf(movedOverStep);
+    const steps = [...this._steps];
+    const movedOverStep = steps.find(step => step.uid === newStepUid);
+    const fromIndex = steps.indexOf(step);
+    const toIndex = steps.indexOf(movedOverStep);
     if (movedOverStep) {
       let insertBeforeStep;
       if(toIndex + 1 >= steps.length) {
@@ -634,14 +631,14 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   }
 
   private updateStepYPosition(step: GanttStepElement, deltay: number) {
-    let stepHeight: number = getElementHeightWithMargin(step);
+    const stepHeight: number = getElementHeightWithMargin(step);
     let offsetY: number = 0; // offset from content top edge
     if (step.substep) {
       offsetY = parseInt(step.owner.style.top, 10) || 0;
     }
-    let stepTop: number = (parseInt(step.style.top, 10) || 0) + offsetY;
-    let maxStepEdgeDeltaUp: number = stepTop - this._getRelativeCapturePointY();
-    let maxStepEdgeDeltaDown: number = stepHeight + maxStepEdgeDeltaUp;
+    const stepTop: number = (parseInt(step.style.top, 10) || 0) + offsetY;
+    const maxStepEdgeDeltaUp: number = stepTop - this._getRelativeCapturePointY();
+    const maxStepEdgeDeltaDown: number = stepHeight + maxStepEdgeDeltaUp;
 
     if (deltay <= maxStepEdgeDeltaUp) {
       // move up
@@ -655,7 +652,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   }
 
   private updateStepResizingRight(step: GanttStepElement, deltax: number) {
-    let newWidth: number = this.capturePointWidthPx + deltax;
+    const newWidth: number = this.capturePointWidthPx + deltax;
     if (newWidth >= GanttStepElement.RESIZE_WIDTH) {
       step.style.left = this.capturePointLeftPx + "px";
       step.style.width = newWidth + "px";
@@ -663,8 +660,8 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   }
 
   private updateStepResizingLeft(step: GanttStepElement, deltax: number) {
-    let newLeft: number = this.capturePointLeftPx + deltax;
-    let newWidth: number = this.capturePointWidthPx - deltax;
+    const newLeft: number = this.capturePointLeftPx + deltax;
+    const newWidth: number = this.capturePointWidthPx - deltax;
     if (newWidth >= GanttStepElement.RESIZE_WIDTH) {
       step.style.left = newLeft + "px";
       step.style.width = newWidth + "px";

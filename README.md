@@ -43,12 +43,22 @@ The package is published as ES modules with TypeScript declarations in
 ```sh
 npm install
 npm start        # demo page (index.html) on the Vite dev server
-npm run build    # library build with tsc to dist/src
+npm run build    # library build with tsc to dist/src, and custom-elements.json
 npm run watch    # tsc in watch mode
+npm run lint     # ESLint (TypeScript, Lit and web component rules)
 ```
 
-`dist/` is not committed; it is built by `npm run build`, and automatically
-by `npm pack` and `npm publish` (`prepack`).
+`dist/` and `custom-elements.json` are build output and are not committed;
+`npm pack` and `npm publish` build them automatically (`prepack`).
+
+The [Custom Elements Manifest](https://custom-elements-manifest.open-wc.org/)
+(`custom-elements.json`) describes the elements' attributes, properties,
+events, slots and CSS custom properties for IDEs and documentation tools.
+
+## Continuous integration
+
+The CI workflow (`.github/workflows/ci.yml`) runs lint, build and the tests on
+every pull request.
 
 ## Testing
 
