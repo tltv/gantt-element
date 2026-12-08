@@ -88,7 +88,8 @@ Methods and read-only properties:
 | `getTimeline()` | Promise of the `<timeline-element>` inside the gantt. |
 | `getSteps()` | The top-level steps in row order. |
 | `isContentOverflowingHorizontally()`, `isContentOverflowingVertically()` | Whether the content scrolls horizontally or vertically. |
-| `scrollbarWidth` | Width of the browser's scroll bar in pixels. |
+| `scrollbarWidth` | Width of the browser's scroll bar in pixels; `0` with overlay scroll bars. |
+| `horizontalScrollbarHeight` | Height in pixels at the bottom of the content taken by the horizontal scroll bar (or kept free for an overlay one); `0` without one. A panel registered with `registerScrollElement()` needs this much extra space below its rows to scroll as far as the gantt. |
 
 Events (dates are wall times `yyyy-MM-ddTHH:mm:ss` in the gantt's time zone):
 
@@ -99,6 +100,7 @@ Events (dates are wall times `yyyy-MM-ddTHH:mm:ss` in the gantt's time zone):
 | `ganttStepMove` | `{ uid, newUid, start, end, step, event }`; `newUid` is the step whose row the step was moved to. |
 | `ganttStepResize` | `{ uid, start, end, step, event }`. |
 | `gantt-element-ready` | After the first render. |
+| `gantt-element-layout-change` | `{ timelineHeight, horizontalScrollbarHeight }` after the first layout and when either changes, e.g. with the resolution. Use it to align a panel next to the gantt. |
 
 CSS custom properties:
 

@@ -22,6 +22,7 @@ import { presentUnlessFalse, trueUnlessFalse } from './util/converters.js';
  * @slot - Steps (`<gantt-step-element>`), one row each.
  *
  * @fires gantt-element-ready - After the first render.
+ * @fires gantt-element-layout-change - Timeline height or horizontal scroll bar height changed, and after the first layout. `detail`: `{ timelineHeight, horizontalScrollbarHeight }`.
  * @fires ganttStepClick - Step clicked or tapped. `detail`: `{ uid, start, end, step, event }`.
  * @fires ganttBackgroundClick - Empty content area clicked or tapped. `detail`: `{ index, date, event }`, `index` is the row or `null`.
  * @fires ganttStepMove - Step moved. `detail`: `{ uid, newUid, start, end, step, event }`, `newUid` is the step whose row it was moved to.
@@ -90,8 +91,28 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     this.updateSize();
   });
 
-  /** Width of the browser's scroll bar in pixels (read only). */
+  /** Width of the browser's scroll bar in pixels (read only). 0 with overlay scroll bars. */
   scrollbarWidth = 18;
+
+  /*
+   * Space kept free for an overlay scroll bar (e.g. Firefox on Windows 11 and
+   * macOS), which takes no space and can't be measured. About the width it
+   * expands to on hover.
+   */
+  private static readonly OVERLAY_SCROLLBAR_GUTTER = 16;
+
+  private _horizontalScrollbarHeight = 0;
+  private _lastLayout: { timelineHeight: number, horizontalScrollbarHeight: number } = null;
+
+  /**
+   * Height in pixels at the bottom of the content area taken by the horizontal
+   * scroll bar, or kept free for an overlay scroll bar; 0 without one (read only).
+   * A side panel registered with `registerScrollElement()` needs this much
+   * extra space below its rows to scroll as far as the gantt.
+   */
+  get horizontalScrollbarHeight(): number {
+    return this._horizontalScrollbarHeight;
+  }
 
   static get styles() {
     return css`
@@ -118,6 +139,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
 
       #container {
         position: relative;
+        box-sizing: border-box; /* padding for overlay scroll bars, see updateContentWidth() */
         width: 100%;
         height: 100%;
         user-select: none;
@@ -259,8 +281,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     this.getTimeline().then(timeline => {
       timeline.updateWidths();
       this.updateGanttContainerStyle();
-      this.updateContainerStyle();
-      this.updateContentWidth();
+      this.updateLayout();
       this.updateCurrentTimeIndicator();
     })
   }
@@ -271,10 +292,20 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     if (this.alwaysShowHorizontalScrollbar) {
       this.updateHorizontalScrollbar();
     }
-    this.updateContentWidth();
+    this.updateLayout();
     this._steps.forEach(step => step.refresh());
-    this.updateContainerStyle();
     this.updateCurrentTimeIndicator();
+  }
+
+  /*
+   * Container height, content width and the background grid, in this order:
+   * the content width depends on the vertical scroll bar, which depends on the
+   * container height (the timeline is taller in some resolutions).
+   */
+  private updateLayout() {
+    this.updateContainerHeight();
+    this.updateContentWidth();
+    this.updateContainerStyle();
   }
 
   /*
@@ -345,18 +376,78 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
   }
   
 
+  /*
+   * Content is always as wide as the timeline: steps are positioned relative to
+   * the content width. Scroll bars must not cover the timeline's last blocks or
+   * the last row:
+   * - a fitting timeline is narrowed by the vertical scroll bar's width (or the
+   *   overlay scroll bar gutter)
+   * - an overflowing timeline's right end scrolls into view next to a classic
+   *   vertical scroll bar, and the last row above a classic horizontal one. For
+   *   overlay scroll bars the container gets padding so that scrolling ends
+   *   with the gutters free.
+   */
   private updateContentWidth() {
-    if((ElementUtil.getHeight(this.getContent()) > ElementUtil.getHeight(this._container))) {
-      this.getContent().style.width = ElementUtil.getWidth(this._timeline) - this.scrollbarWidth + "px";
-    } else {
-      this.getContent().style.width = ElementUtil.getWidth(this._timeline) + "px";
+    const timeline = this._timeline;
+    if (!timeline?.resolutionDiv) {
+      return; // not rendered yet
     }
+    const overflowingHorizontally = timeline.isTimelineOverflowingHorizontally();
+    const overlay = this.scrollbarWidth <= 0;
+    const overlayGutter = GanttElement.OVERLAY_SCROLLBAR_GUTTER;
+    // height taken by the horizontal scroll bar, or kept free for it
+    const horizontalGutter = overlay
+      ? (overflowingHorizontally ? overlayGutter : 0)
+      : (overflowingHorizontally || this.alwaysShowHorizontalScrollbar ? this.scrollbarWidth : 0);
+    const verticalScrollbar = this.isVerticalScrollbarNeeded(horizontalGutter);
+    const verticalGutter = !verticalScrollbar ? 0 : overlay ? overlayGutter : this.scrollbarWidth;
+
+    const timelineWidth = !overflowingHorizontally && verticalGutter > 0 ? `calc(100% - ${verticalGutter}px)` : '';
+    if (timeline.style.width !== timelineWidth) {
+      timeline.style.width = timelineWidth;
+      timeline.updateWidths();
+    }
+    this._container.style.paddingRight = overlay && overflowingHorizontally && verticalGutter > 0 ? `${verticalGutter}px` : '';
+    this._container.style.paddingBottom = overlay && horizontalGutter > 0 ? `${horizontalGutter}px` : '';
+    this.getContent().style.width = ElementUtil.getWidth(timeline) + "px";
+    this._horizontalScrollbarHeight = horizontalGutter;
+    this.fireLayoutChange();
+  }
+
+  /*
+   * Lets a side panel next to the gantt (see registerScrollElement()) match
+   * the timeline height and the scroll range of the content.
+   */
+  private fireLayoutChange() {
+    const layout = {
+      timelineHeight: ElementUtil.getHeight(this._timeline),
+      horizontalScrollbarHeight: this._horizontalScrollbarHeight,
+    };
+    if (this._lastLayout && this._lastLayout.timelineHeight === layout.timelineHeight
+      && this._lastLayout.horizontalScrollbarHeight === layout.horizontalScrollbarHeight) {
+      return;
+    }
+    this._lastLayout = layout;
+    this.dispatchEvent(new CustomEvent('gantt-element-layout-change', { detail: { ...layout } }));
+  }
+
+  /*
+   * Whether the content is taller than the container's client area, less the
+   * given height for the horizontal scroll bar. Doesn't depend on the scroll
+   * bars that are shown at the moment, they may be from the previous layout.
+   */
+  private isVerticalScrollbarNeeded(horizontalGutter: number): boolean {
+    const clientHeight = this._container.offsetHeight - horizontalGutter;
+    return Math.round(ElementUtil.getHeight(this.getContent())) > clientHeight;
   }
 
   private updateContentHeight() {
     const heightOfSteps = this._steps.map(step => getElementHeightWithMargin(step)).reduce((a, b) => a + b);
     logDebug(this, `GanttElement.updateContentHeight calculated ${heightOfSteps}px height for content by steps`);
     this.getContent().style.height = heightOfSteps + 'px';
+    // vertical scroll bar may have appeared or disappeared
+    this.updateContentWidth();
+    this.updateContainerStyle();
   }
 
   private calculateScrollbarWidth() {
@@ -368,11 +459,12 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     const inner = document.createElement('div');
     outer.appendChild(inner);
   
-    const scrollbarWidth = (outer.offsetWidth - inner.offsetWidth);
-  
+    // Not offsetWidth: scroll bars can have fractional widths (e.g. 17.33px in Firefox).
+    const scrollbarWidth = ElementUtil.getWidth(outer) - ElementUtil.getWidth(inner);
+
     outer.parentNode.removeChild(outer);
     return scrollbarWidth;
-  
+
   }
 
   private convertGanttHeightToContainerHeight() {
@@ -388,7 +480,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     this._ganttContainer.style.height = this.convertGanttHeightToContainerHeight();
   }
 
-  private updateContainerStyle() {
+  private updateContainerHeight() {
     // update container height based on timeline height
     const ganttHeight = this.convertGanttHeightToContainerHeight();
     const timelineHeight = ElementUtil.getHeight(this._timeline);
@@ -397,7 +489,13 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     } else {
       this._container.style.height = "calc(" + ganttHeight + " - " + timelineHeight + "px)";
     }
+  }
 
+  /* Background grid of the container. */
+  private updateContainerStyle() {
+    if (!this._timeline?.resolutionDiv) {
+      return; // not rendered yet
+    }
     if (this.backgroundGridEnabled) {
       this.showGrid();
     } else {

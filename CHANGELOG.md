@@ -4,6 +4,19 @@ All notable changes to `tltv-gantt-element` are documented here. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `horizontalScrollbarHeight` property and `gantt-element-layout-change` event
+  for aligning a panel next to the gantt.
+
+### Fixed
+
+- Vertical scroll bar no longer covers the end of the timeline, also after
+  changing the resolution and with overlay scroll bars (e.g. Firefox).
+- Horizontal overlay scroll bar (e.g. Firefox) no longer covers the last row.
+
 ## [1.1.0] - 2026-12-04
 
 ### Changed

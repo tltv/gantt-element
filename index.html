@@ -37,6 +37,7 @@
       }
 
       #left-top {
+        flex: none;
         height: 45px;
         background-color: darkgray;
       }
@@ -219,6 +220,13 @@
         if (isRestored("ganttheight")) onHeightChange();
         if (isRestored("ganttfasttouchmode")) onFastTouchModeChange();
         if (isRestored("ganttcurrenttime")) onCurrentTimeChange();
+      });
+
+      // Keep the left panel aligned with the gantt: header as tall as the timeline, and
+      // space below the rows for the horizontal scroll bar, so both scroll equally far.
+      document.getElementById("gantt").addEventListener('gantt-element-layout-change', event => {
+        document.getElementById("left-top").style.height = event.detail.timelineHeight + "px";
+        document.getElementById("left-content").style.paddingBottom = event.detail.horizontalScrollbarHeight + "px";
       });
 
       document.getElementById("gantt").addEventListener('gantt-element-ready', event => {
