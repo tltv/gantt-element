@@ -24,6 +24,9 @@ function instance(browser: 'chromium' | 'firefox' | 'webkit', tzKey: string): Br
     browser,
     name: `${browser}-${tzKey}`,
     provider: playwright({
+      // Headless Chromium hides scroll bars by default; show them so that the
+      // layout is tested with scroll bars that take space (scrollbarWidth > 0).
+      launchOptions: browser === 'chromium' ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {},
       contextOptions: {
         timezoneId: BROWSER_TIME_ZONES[tzKey],
         locale: 'en-US',

@@ -259,8 +259,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     this.getTimeline().then(timeline => {
       timeline.updateWidths();
       this.updateGanttContainerStyle();
-      this.updateContainerStyle();
-      this.updateContentWidth();
+      this.updateLayout();
       this.updateCurrentTimeIndicator();
     })
   }
@@ -271,10 +270,20 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     if (this.alwaysShowHorizontalScrollbar) {
       this.updateHorizontalScrollbar();
     }
-    this.updateContentWidth();
+    this.updateLayout();
     this._steps.forEach(step => step.refresh());
-    this.updateContainerStyle();
     this.updateCurrentTimeIndicator();
+  }
+
+  /*
+   * Container height, content width and the background grid, in this order:
+   * the content width depends on the vertical scroll bar, which depends on the
+   * container height (the timeline is taller in some resolutions).
+   */
+  private updateLayout() {
+    this.updateContainerHeight();
+    this.updateContentWidth();
+    this.updateContainerStyle();
   }
 
   /*
@@ -345,18 +354,49 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
   }
   
 
+  /*
+   * Content is always as wide as the timeline: steps are positioned relative to
+   * the content width. When the timeline fits the gantt's width and the vertical
+   * scroll bar is shown, the timeline is narrowed so that the scroll bar doesn't
+   * cover its last blocks. When the timeline overflows, its right end scrolls
+   * into view next to the scroll bar.
+   */
   private updateContentWidth() {
-    if((ElementUtil.getHeight(this.getContent()) > ElementUtil.getHeight(this._container))) {
-      this.getContent().style.width = ElementUtil.getWidth(this._timeline) - this.scrollbarWidth + "px";
-    } else {
-      this.getContent().style.width = ElementUtil.getWidth(this._timeline) + "px";
+    const timeline = this._timeline;
+    if (!timeline?.resolutionDiv) {
+      return; // not rendered yet
     }
+    const overflowingHorizontally = timeline.isTimelineOverflowingHorizontally();
+    const narrow = !overflowingHorizontally && this.scrollbarWidth > 0
+      && this.isVerticalScrollbarNeeded(this.alwaysShowHorizontalScrollbar);
+    const timelineWidth = narrow ? `calc(100% - ${this.scrollbarWidth}px)` : '';
+    if (timeline.style.width !== timelineWidth) {
+      timeline.style.width = timelineWidth;
+      timeline.updateWidths();
+    }
+    this.getContent().style.width = ElementUtil.getWidth(timeline) + "px";
+  }
+
+  /*
+   * Whether the content is taller than the container's client area with or
+   * without a horizontal scroll bar. Doesn't depend on the scroll bars that are
+   * shown at the moment, they may be from the previous layout.
+   */
+  private isVerticalScrollbarNeeded(horizontalScrollbar: boolean): boolean {
+    let clientHeight = this._container.offsetHeight;
+    if (horizontalScrollbar) {
+      clientHeight -= this.scrollbarWidth;
+    }
+    return Math.round(ElementUtil.getHeight(this.getContent())) > clientHeight;
   }
 
   private updateContentHeight() {
     const heightOfSteps = this._steps.map(step => getElementHeightWithMargin(step)).reduce((a, b) => a + b);
     logDebug(this, `GanttElement.updateContentHeight calculated ${heightOfSteps}px height for content by steps`);
     this.getContent().style.height = heightOfSteps + 'px';
+    // vertical scroll bar may have appeared or disappeared
+    this.updateContentWidth();
+    this.updateContainerStyle();
   }
 
   private calculateScrollbarWidth() {
@@ -388,7 +428,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     this._ganttContainer.style.height = this.convertGanttHeightToContainerHeight();
   }
 
-  private updateContainerStyle() {
+  private updateContainerHeight() {
     // update container height based on timeline height
     const ganttHeight = this.convertGanttHeightToContainerHeight();
     const timelineHeight = ElementUtil.getHeight(this._timeline);
@@ -397,7 +437,13 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     } else {
       this._container.style.height = "calc(" + ganttHeight + " - " + timelineHeight + "px)";
     }
+  }
 
+  /* Background grid of the container. */
+  private updateContainerStyle() {
+    if (!this._timeline?.resolutionDiv) {
+      return; // not rendered yet
+    }
     if (this.backgroundGridEnabled) {
       this.showGrid();
     } else {

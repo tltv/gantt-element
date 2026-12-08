@@ -306,10 +306,10 @@ describe('height', () => {
     expect(gantt.isContentOverflowingVertically()).toBe(true);
   });
 
-  test('vertical scroll bar: content is narrower than the timeline by the scroll bar width', async () => {
+  test('vertical scroll bar: timeline and content are as wide as the area next to the scroll bar', async () => {
     const gantt = await fixture(props, steps, { style: '--gantt-element-height: 200px;' });
-    await expect
-      .poll(() => width(timelineOf(gantt)) - width(content(gantt)))
-      .toBeCloseTo(gantt.scrollbarWidth, 0);
+    const container = scrollContainer(gantt);
+    await expect.poll(() => width(timelineOf(gantt))).toBeCloseTo(container.clientWidth, 0);
+    expect(width(content(gantt))).toBeCloseTo(width(timelineOf(gantt)), 0);
   });
 });
