@@ -94,8 +94,8 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
   scrollbarWidth = 18;
 
   /*
-   * Width kept free for an overlay vertical scroll bar (e.g. Firefox on Windows 11
-   * and macOS), which takes no space and can't be measured. About the width it
+   * Space kept free for an overlay scroll bar (e.g. Firefox on Windows 11 and
+   * macOS), which takes no space and can't be measured. About the width it
    * expands to on hover.
    */
   private static readonly OVERLAY_SCROLLBAR_GUTTER = 16;
@@ -125,7 +125,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
 
       #container {
         position: relative;
-        box-sizing: border-box; /* padding for an overlay scroll bar, see updateContentWidth() */
+        box-sizing: border-box; /* padding for overlay scroll bars, see updateContentWidth() */
         width: 100%;
         height: 100%;
         user-select: none;
@@ -364,13 +364,14 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
 
   /*
    * Content is always as wide as the timeline: steps are positioned relative to
-   * the content width. When the vertical scroll bar is shown, it must not cover
-   * the timeline's last blocks:
-   * - a fitting timeline is narrowed by the scroll bar width (or the overlay
-   *   scroll bar gutter)
+   * the content width. Scroll bars must not cover the timeline's last blocks or
+   * the last row:
+   * - a fitting timeline is narrowed by the vertical scroll bar's width (or the
+   *   overlay scroll bar gutter)
    * - an overflowing timeline's right end scrolls into view next to a classic
-   *   scroll bar; for an overlay scroll bar the container gets padding so that
-   *   scrolling ends with the gutter free.
+   *   vertical scroll bar, and the last row above a classic horizontal one. For
+   *   overlay scroll bars the container gets padding so that scrolling ends
+   *   with the gutters free.
    */
   private updateContentWidth() {
     const timeline = this._timeline;
@@ -379,28 +380,31 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     }
     const overflowingHorizontally = timeline.isTimelineOverflowingHorizontally();
     const overlay = this.scrollbarWidth <= 0;
-    const verticalScrollbar = this.isVerticalScrollbarNeeded(overflowingHorizontally || this.alwaysShowHorizontalScrollbar);
-    const gutter = !verticalScrollbar ? 0 : overlay ? GanttElement.OVERLAY_SCROLLBAR_GUTTER : this.scrollbarWidth;
+    const overlayGutter = GanttElement.OVERLAY_SCROLLBAR_GUTTER;
+    // height taken by the horizontal scroll bar, or kept free for it
+    const horizontalGutter = overlay
+      ? (overflowingHorizontally ? overlayGutter : 0)
+      : (overflowingHorizontally || this.alwaysShowHorizontalScrollbar ? this.scrollbarWidth : 0);
+    const verticalScrollbar = this.isVerticalScrollbarNeeded(horizontalGutter);
+    const verticalGutter = !verticalScrollbar ? 0 : overlay ? overlayGutter : this.scrollbarWidth;
 
-    const timelineWidth = !overflowingHorizontally && gutter > 0 ? `calc(100% - ${gutter}px)` : '';
+    const timelineWidth = !overflowingHorizontally && verticalGutter > 0 ? `calc(100% - ${verticalGutter}px)` : '';
     if (timeline.style.width !== timelineWidth) {
       timeline.style.width = timelineWidth;
       timeline.updateWidths();
     }
-    this._container.style.paddingRight = overflowingHorizontally && overlay && gutter > 0 ? `${gutter}px` : '';
+    this._container.style.paddingRight = overlay && overflowingHorizontally && verticalGutter > 0 ? `${verticalGutter}px` : '';
+    this._container.style.paddingBottom = overlay && horizontalGutter > 0 ? `${horizontalGutter}px` : '';
     this.getContent().style.width = ElementUtil.getWidth(timeline) + "px";
   }
 
   /*
-   * Whether the content is taller than the container's client area with or
-   * without a horizontal scroll bar. Doesn't depend on the scroll bars that are
-   * shown at the moment, they may be from the previous layout.
+   * Whether the content is taller than the container's client area, less the
+   * given height for the horizontal scroll bar. Doesn't depend on the scroll
+   * bars that are shown at the moment, they may be from the previous layout.
    */
-  private isVerticalScrollbarNeeded(horizontalScrollbar: boolean): boolean {
-    let clientHeight = this._container.offsetHeight;
-    if (horizontalScrollbar) {
-      clientHeight -= this.scrollbarWidth;
-    }
+  private isVerticalScrollbarNeeded(horizontalGutter: number): boolean {
+    const clientHeight = this._container.offsetHeight - horizontalGutter;
     return Math.round(ElementUtil.getHeight(this.getContent())) > clientHeight;
   }
 

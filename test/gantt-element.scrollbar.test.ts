@@ -1,8 +1,9 @@
 /*
- * Vertical scroll bar of the content (fixed gantt height). The content is
- * always as wide as the timeline, so that steps line up with it. When the
- * timeline fits, it's narrowed so that the scroll bar doesn't cover its last
- * blocks. When it overflows, its end scrolls into view next to the scroll bar.
+ * Scroll bars of the content. The content is always as wide as the timeline,
+ * so that steps line up with it. When the timeline fits, it's narrowed so that
+ * the vertical scroll bar doesn't cover its last blocks. When it overflows,
+ * its end scrolls into view next to the vertical scroll bar, and the last row
+ * above the horizontal scroll bar.
  *
  * Overlay scroll bars take no space (scrollbarWidth 0), so a gutter is kept
  * free for them instead. Chromium runs with classic scroll bars (see
@@ -18,7 +19,7 @@ const step = { attrs: { start: '2020-04-05T00:00:00', end: '2020-04-10T00:00:00'
 const steps = (count: number) => Array.from({ length: count }, () => step);
 /* Gantt height for content taller than the container in every resolution (10 rows, 300px). */
 const FIXED_HEIGHT = '--gantt-element-height: 200px;';
-/* Width kept free for an overlay scroll bar (GanttElement.OVERLAY_SCROLLBAR_GUTTER). */
+/* Space kept free for an overlay scroll bar (GanttElement.OVERLAY_SCROLLBAR_GUTTER). */
 const OVERLAY_GUTTER = 16;
 const ALL_RESOLUTIONS = [Resolution.Hour, Resolution.Day, Resolution.Week, Resolution.Month, Resolution.Year];
 
@@ -56,6 +57,27 @@ function clientRight(gantt: GanttElement): number {
 /** Width of the area the vertical scroll bar doesn't cover. */
 function clientWidth(gantt: GanttElement): number {
   return scrollContainer(gantt).clientWidth - overlayGutter(gantt);
+}
+
+/** Bottom edge of the area the horizontal scroll bar doesn't cover. */
+function clientBottom(gantt: GanttElement): number {
+  const container = scrollContainer(gantt);
+  return container.getBoundingClientRect().top + container.clientHeight - overlayGutter(gantt);
+}
+
+/** Bottom edge of the last row in viewport coordinates. */
+function lastRowBottom(gantt: GanttElement): number {
+  const rows = Array.from(gantt.children).filter((el) => el.localName === 'gantt-step-element');
+  return rows[rows.length - 1].getBoundingClientRect().bottom;
+}
+
+/** Scrolled to the bottom, the last row ends where the horizontal scroll bar's area starts. */
+async function expectLastRowClearOfScrollbar(gantt: GanttElement): Promise<void> {
+  const container = scrollContainer(gantt);
+  container.scrollTop = container.scrollHeight;
+  await frames(1);
+  expect(lastRowBottom(gantt)).toBeCloseTo(clientBottom(gantt), 0);
+  container.scrollTop = 0;
 }
 
 /**
@@ -180,5 +202,60 @@ describe('vertical scroll bar', () => {
     gantt.appendChild(full);
     await expect.poll(() => width(full)).toBeCloseTo(width(timelineOf(gantt)), 0);
     expect(full.getBoundingClientRect().left).toBeCloseTo(resolutionBlocks(gantt)[0].getBoundingClientRect().left, 0);
+  });
+});
+
+describe('horizontal scroll bar', () => {
+  test.each([Resolution.Hour, Resolution.Day].map((r) => [Resolution[r], r] as const))(
+    '%s: scroll bar does not cover the last row', async (_, resolution) => {
+      const gantt = await fixture({ ...props, resolution }, steps(10), { width: 640, style: FIXED_HEIGHT });
+      expect(timelineOf(gantt).isTimelineOverflowingHorizontally()).toBe(true);
+      await expectLastRowClearOfScrollbar(gantt);
+    });
+
+  test('switching resolutions back and forth keeps the last row clear of the scroll bar', async () => {
+    const gantt = await fixture(props, steps(10), { width: 640, style: FIXED_HEIGHT });
+    for (const resolution of [Resolution.Week, Resolution.Day, Resolution.Month, Resolution.Hour, Resolution.Day]) {
+      await setResolution(gantt, resolution);
+      if (timelineOf(gantt).isTimelineOverflowingHorizontally()) {
+        await expectLastRowClearOfScrollbar(gantt);
+      } else {
+        // no horizontal scroll bar: the last row ends at the bottom
+        const container = scrollContainer(gantt);
+        expect(container.style.paddingBottom).toBe('');
+        container.scrollTop = container.scrollHeight;
+        await frames(1);
+        expect(lastRowBottom(gantt)).toBeCloseTo(container.getBoundingClientRect().top + container.clientHeight, 0);
+        container.scrollTop = 0;
+      }
+    }
+  });
+
+  test('content that fits only without the scroll bar scrolls vertically to show the last row', async () => {
+    // 5 rows (150px) in a container that is a few px taller than that
+    const gantt = await fixture(props, steps(5), { width: 640 });
+    const timelineHeight = timelineOf(gantt).getBoundingClientRect().height;
+    gantt.style.setProperty('--gantt-element-height', `${timelineHeight + 155}px`);
+    gantt.updateSize();
+    await expect.poll(() => scrollContainer(gantt).getBoundingClientRect().height).toBeCloseTo(155, 0);
+    await frames(2);
+    expect(gantt.isContentOverflowingVertically()).toBe(true);
+    await expectLastRowClearOfScrollbar(gantt);
+  });
+
+  test('auto height: the gantt grows so that the scroll bar does not cover the last row', async () => {
+    const gantt = await fixture(props, steps(3), { width: 640 });
+    expect(gantt.isContentOverflowingVertically()).toBe(false);
+    expect(lastRowBottom(gantt)).toBeCloseTo(clientBottom(gantt), 0);
+  });
+
+  test('alwaysShowHorizontalScrollbar: scroll bar does not cover the last row of a fitting timeline', async () => {
+    const gantt = await fixture({ ...props, resolution: Resolution.Week, alwaysShowHorizontalScrollbar: true }, steps(10),
+      { width: 640, style: FIXED_HEIGHT });
+    const container = scrollContainer(gantt);
+    container.scrollTop = container.scrollHeight;
+    await frames(1);
+    // classic: the scroll bar is below the client area; overlay: nothing to scroll, no scroll bar
+    expect(lastRowBottom(gantt)).toBeCloseTo(container.getBoundingClientRect().top + container.clientHeight, 0);
   });
 });
