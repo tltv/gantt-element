@@ -90,8 +90,15 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     this.updateSize();
   });
 
-  /** Width of the browser's scroll bar in pixels (read only). */
+  /** Width of the browser's scroll bar in pixels (read only). 0 with overlay scroll bars. */
   scrollbarWidth = 18;
+
+  /*
+   * Width kept free for an overlay vertical scroll bar (e.g. Firefox on Windows 11
+   * and macOS), which takes no space and can't be measured. About the width it
+   * expands to on hover.
+   */
+  private static readonly OVERLAY_SCROLLBAR_GUTTER = 16;
 
   static get styles() {
     return css`
@@ -118,6 +125,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
 
       #container {
         position: relative;
+        box-sizing: border-box; /* padding for an overlay scroll bar, see updateContentWidth() */
         width: 100%;
         height: 100%;
         user-select: none;
@@ -356,10 +364,13 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
 
   /*
    * Content is always as wide as the timeline: steps are positioned relative to
-   * the content width. When the timeline fits the gantt's width and the vertical
-   * scroll bar is shown, the timeline is narrowed so that the scroll bar doesn't
-   * cover its last blocks. When the timeline overflows, its right end scrolls
-   * into view next to the scroll bar.
+   * the content width. When the vertical scroll bar is shown, it must not cover
+   * the timeline's last blocks:
+   * - a fitting timeline is narrowed by the scroll bar width (or the overlay
+   *   scroll bar gutter)
+   * - an overflowing timeline's right end scrolls into view next to a classic
+   *   scroll bar; for an overlay scroll bar the container gets padding so that
+   *   scrolling ends with the gutter free.
    */
   private updateContentWidth() {
     const timeline = this._timeline;
@@ -367,13 +378,16 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
       return; // not rendered yet
     }
     const overflowingHorizontally = timeline.isTimelineOverflowingHorizontally();
-    const narrow = !overflowingHorizontally && this.scrollbarWidth > 0
-      && this.isVerticalScrollbarNeeded(this.alwaysShowHorizontalScrollbar);
-    const timelineWidth = narrow ? `calc(100% - ${this.scrollbarWidth}px)` : '';
+    const overlay = this.scrollbarWidth <= 0;
+    const verticalScrollbar = this.isVerticalScrollbarNeeded(overflowingHorizontally || this.alwaysShowHorizontalScrollbar);
+    const gutter = !verticalScrollbar ? 0 : overlay ? GanttElement.OVERLAY_SCROLLBAR_GUTTER : this.scrollbarWidth;
+
+    const timelineWidth = !overflowingHorizontally && gutter > 0 ? `calc(100% - ${gutter}px)` : '';
     if (timeline.style.width !== timelineWidth) {
       timeline.style.width = timelineWidth;
       timeline.updateWidths();
     }
+    this._container.style.paddingRight = overflowingHorizontally && overlay && gutter > 0 ? `${gutter}px` : '';
     this.getContent().style.width = ElementUtil.getWidth(timeline) + "px";
   }
 
@@ -408,11 +422,12 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     const inner = document.createElement('div');
     outer.appendChild(inner);
   
-    const scrollbarWidth = (outer.offsetWidth - inner.offsetWidth);
-  
+    // Not offsetWidth: scroll bars can have fractional widths (e.g. 17.33px in Firefox).
+    const scrollbarWidth = ElementUtil.getWidth(outer) - ElementUtil.getWidth(inner);
+
     outer.parentNode.removeChild(outer);
     return scrollbarWidth;
-  
+
   }
 
   private convertGanttHeightToContainerHeight() {

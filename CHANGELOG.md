@@ -9,7 +9,7 @@ project follows [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Vertical scroll bar no longer covers the end of the timeline, also after
-  changing the resolution.
+  changing the resolution and with overlay scroll bars (e.g. Firefox).
 
 ## [1.1.0] - 2026-12-04
 
