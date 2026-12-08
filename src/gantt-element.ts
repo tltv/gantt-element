@@ -22,6 +22,7 @@ import { presentUnlessFalse, trueUnlessFalse } from './util/converters.js';
  * @slot - Steps (`<gantt-step-element>`), one row each.
  *
  * @fires gantt-element-ready - After the first render.
+ * @fires gantt-element-layout-change - Timeline height or horizontal scroll bar height changed, and after the first layout. `detail`: `{ timelineHeight, horizontalScrollbarHeight }`.
  * @fires ganttStepClick - Step clicked or tapped. `detail`: `{ uid, start, end, step, event }`.
  * @fires ganttBackgroundClick - Empty content area clicked or tapped. `detail`: `{ index, date, event }`, `index` is the row or `null`.
  * @fires ganttStepMove - Step moved. `detail`: `{ uid, newUid, start, end, step, event }`, `newUid` is the step whose row it was moved to.
@@ -99,6 +100,19 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
    * expands to on hover.
    */
   private static readonly OVERLAY_SCROLLBAR_GUTTER = 16;
+
+  private _horizontalScrollbarHeight = 0;
+  private _lastLayout: { timelineHeight: number, horizontalScrollbarHeight: number } = null;
+
+  /**
+   * Height in pixels at the bottom of the content area taken by the horizontal
+   * scroll bar, or kept free for an overlay scroll bar; 0 without one (read only).
+   * A side panel registered with `registerScrollElement()` needs this much
+   * extra space below its rows to scroll as far as the gantt.
+   */
+  get horizontalScrollbarHeight(): number {
+    return this._horizontalScrollbarHeight;
+  }
 
   static get styles() {
     return css`
@@ -396,6 +410,25 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     this._container.style.paddingRight = overlay && overflowingHorizontally && verticalGutter > 0 ? `${verticalGutter}px` : '';
     this._container.style.paddingBottom = overlay && horizontalGutter > 0 ? `${horizontalGutter}px` : '';
     this.getContent().style.width = ElementUtil.getWidth(timeline) + "px";
+    this._horizontalScrollbarHeight = horizontalGutter;
+    this.fireLayoutChange();
+  }
+
+  /*
+   * Lets a side panel next to the gantt (see registerScrollElement()) match
+   * the timeline height and the scroll range of the content.
+   */
+  private fireLayoutChange() {
+    const layout = {
+      timelineHeight: ElementUtil.getHeight(this._timeline),
+      horizontalScrollbarHeight: this._horizontalScrollbarHeight,
+    };
+    if (this._lastLayout && this._lastLayout.timelineHeight === layout.timelineHeight
+      && this._lastLayout.horizontalScrollbarHeight === layout.horizontalScrollbarHeight) {
+      return;
+    }
+    this._lastLayout = layout;
+    this.dispatchEvent(new CustomEvent('gantt-element-layout-change', { detail: { ...layout } }));
   }
 
   /*
