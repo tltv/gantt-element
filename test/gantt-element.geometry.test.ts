@@ -12,6 +12,7 @@ import {
   blockEdges,
   content,
   fixture,
+  frames,
   leftInContent,
   resolutionBlocks,
   rowSteps,
@@ -184,6 +185,28 @@ describe('sub-steps', () => {
     await waitForGantt(gantt);
     await expect.poll(() => leftInContent(gantt, sub)).toBeCloseTo(80, 0);
     expect(parseFloat(sub.stepLeft)).toBeCloseTo(10, 3);
+  });
+
+  test('keep their size on every frame while the owner shrinks', async () => {
+    const gantt = await fixture(props, [
+      {
+        ...step('2020-04-01T00:00:00', '2020-04-11T00:00:00'),
+        substeps: [step('2020-04-01T00:00:00', '2020-04-03T00:00:00'), step('2020-04-05T00:00:00', '2020-04-11T00:00:00')],
+      },
+    ]);
+    const [owner, a, b] = allSteps(gantt);
+    const widths: number[] = [];
+    const sample = (count: number) => {
+      widths.push(width(a));
+      if (count > 1) requestAnimationFrame(() => sample(count - 1));
+    };
+    owner.setAttribute('end', '2020-04-09T00:00:00');
+    b.setAttribute('start', '2020-04-04T00:00:00');
+    b.setAttribute('end', '2020-04-09T00:00:00');
+    requestAnimationFrame(() => sample(4));
+    await frames(5);
+    expect(width(owner)).toBeCloseTo(320, 0);
+    for (const w of widths) expect(w).toBeCloseTo(80, 0);
   });
 });
 

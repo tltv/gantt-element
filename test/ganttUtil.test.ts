@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { formatDateTime, parseDateTime, whenReady } from '../src/util/ganttUtil';
 
 describe('whenReady', () => {
-  test('resolves on the first animation frame when already ready', async () => {
+  test('resolves without waiting for a frame when already ready', async () => {
     let frames = 0;
     const count = () => {
       frames++;
@@ -10,7 +10,7 @@ describe('whenReady', () => {
     };
     requestAnimationFrame(count);
     await whenReady(() => true);
-    expect(frames).toBeLessThanOrEqual(1);
+    expect(frames).toBe(0);
   });
 
   // getTimeline() used to throw a TypeError when the timeline wasn't ready on the first frame.

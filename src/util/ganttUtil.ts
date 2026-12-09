@@ -33,11 +33,11 @@ export function getElementHeightWithMargin(div: HTMLElement): number {
     return height + Math.round(marginHeight);
 }
 
-/** Resolves on the first animation frame on which isReady() returns a truthy value. */
+/** Resolves as soon as isReady() returns a truthy value: right away if it already does, otherwise on the first animation frame on which it does. */
 export function whenReady(isReady: () => unknown): Promise<void> {
     return new Promise((resolve) => {
         const check = () => (isReady() ? resolve() : requestAnimationFrame(check));
-        requestAnimationFrame(check);
+        check();
     });
 }
 
