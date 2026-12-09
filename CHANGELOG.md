@@ -6,6 +6,10 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `getVisibleRange()` method for the visible part of the timeline.
+
 ### Fixed
 
 - Sub-step dragged to another row is shown slightly offset from that row's

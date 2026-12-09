@@ -5,7 +5,7 @@ import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js
 import { GanttStepElement } from './gantt-step-element.js';
 import { GanttEventsBase } from './gantt-events-base.js';
 import { BackgroundGridMixin } from './css-background-grid-mixin.js';
-import {getElementHeightWithMargin, DEFAULT_ZONE, logDebug} from "./util/ganttUtil.js";
+import {getElementHeightWithMargin, DEFAULT_ZONE, formatDateTime, logDebug} from "./util/ganttUtil.js";
 import { presentUnlessFalse, trueUnlessFalse } from './util/converters.js';
 
 
@@ -662,6 +662,29 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
       return false;
     }
     return this._container.scrollHeight > this._container.clientHeight;
+  }
+
+  /**
+   * Part of the timeline currently visible in the content, e.g. to place a new
+   * step where the user can see it. `start` is the date at the left edge and
+   * `end` at the right edge of the visible area, as wall times
+   * `yyyy-MM-ddTHH:mm:ss` in the gantt's time zone. `null` before the timeline
+   * is rendered.
+   */
+  public getVisibleRange(): { start: string, end: string } | null {
+    const timeline = this._timeline;
+    if (!this._container || !timeline?.resolutionDiv) {
+      return null;
+    }
+    const contentWidth = ElementUtil.getWidth(this.getContent());
+    const left = Math.min(Math.max(0, this._container.scrollLeft), contentWidth);
+    const right = Math.min(contentWidth, left + this._container.clientWidth);
+    const start = timeline.getDateForLeftPosition(left);
+    const end = timeline.getDateForLeftPosition(right);
+    if (!start || !end) {
+      return null;
+    }
+    return { start: formatDateTime(start, this.getTimeZone()), end: formatDateTime(end, this.getTimeZone()) };
   }
 
   private _handleGanttTouchStart(event: TouchEvent) {
