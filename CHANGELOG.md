@@ -6,9 +6,15 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-09
+
 ### Added
 
 - `getVisibleRange()` method for the visible part of the timeline.
+
+### Changed
+
+- Requires `tltv-timeline-element` 1.1.3.
 
 ### Fixed
 
@@ -137,6 +143,7 @@ project follows [Semantic Versioning](https://semver.org/).
 Changes before 1.0.34 are not listed here; see the
 [commit history](https://github.com/tltv/gantt-element/commits/master).
 
+[1.1.2]: https://github.com/tltv/gantt-element/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/tltv/gantt-element/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/tltv/gantt-element/compare/v1.0.37...v1.1.0
 [1.0.37]: https://github.com/tltv/gantt-element/compare/v1.0.36...v1.0.37
