@@ -87,6 +87,7 @@ Methods and read-only properties:
 | `registerScrollElement(element)` | Keeps the vertical scroll position of `element` (e.g. a grid of step captions next to the gantt) and the gantt in sync. `null` removes it. |
 | `getTimeline()` | Promise of the `<timeline-element>` inside the gantt. |
 | `getSteps()` | The top-level steps in row order. |
+| `getVisibleRange()` | `{ start, end }`: dates at the left and right edge of the visible part of the timeline, e.g. to place a new step in view. Wall times `yyyy-MM-ddTHH:mm:ss` in the gantt's time zone; `null` before the timeline is rendered. |
 | `isContentOverflowingHorizontally()`, `isContentOverflowingVertically()` | Whether the content scrolls horizontally or vertically. |
 | `scrollbarWidth` | Width of the browser's scroll bar in pixels; `0` with overlay scroll bars. |
 | `horizontalScrollbarHeight` | Height in pixels at the bottom of the content taken by the horizontal scroll bar (or kept free for an overlay one); `0` without one. A panel registered with `registerScrollElement()` needs this much extra space below its rows to scroll as far as the gantt. |
