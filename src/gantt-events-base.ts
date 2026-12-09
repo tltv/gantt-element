@@ -523,6 +523,10 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
 
   private findStepByAnotherStepEvent(step: GanttStepElement, event: Event) :GanttStepElement {
     const y = GanttUtil.getPageY(event, this._container);
+    if (step.substep && this.movableStepsBetweenRows) {
+      // same row as the one the sub-step was shown over while moving
+      return this.findRowStepAt(y - this.getContainerPageTop());
+    }
     const deltay: number = this.movableStepsBetweenRows ? y - this.capturePoint[1] : 0;
     return this.findStepElement(step, this.capturePointTopRelativeToContentPx,
       (this.capturePointTopRelativeToContentPx + getElementHeightWithMargin(step)), y - this.getContainerPageTop(),
@@ -628,24 +632,58 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   }
 
   private updateStepYPosition(step: GanttStepElement, deltay: number) {
-    const stepHeight: number = getElementHeightWithMargin(step);
-    let offsetY: number = 0; // offset from content top edge
     if (step.substep) {
-      offsetY = parseInt(step.owner.style.top, 10) || 0;
+      this.updateSubStepYPosition(step, deltay);
+      return;
     }
-    const stepTop: number = (parseInt(step.style.top, 10) || 0) + offsetY;
+    const stepHeight: number = getElementHeightWithMargin(step);
+    const stepTop: number = parseInt(step.style.top, 10) || 0;
     const maxStepEdgeDeltaUp: number = stepTop - this._getRelativeCapturePointY();
     const maxStepEdgeDeltaDown: number = stepHeight + maxStepEdgeDeltaUp;
 
     if (deltay <= maxStepEdgeDeltaUp) {
       // move up
       if ((stepTop - stepHeight) >= 0) {
-        step.style.top = stepTop - stepHeight - offsetY + "px";
+        step.style.top = stepTop - stepHeight + "px";
       }
     } else if (deltay >= maxStepEdgeDeltaDown) {
       // move down
-      step.style.top = Math.min(this.getContent().clientHeight - stepHeight, stepTop + stepHeight - offsetY) + "px";
+      step.style.top = Math.min(this.getContent().clientHeight - stepHeight, stepTop + stepHeight) + "px";
     }
+  }
+
+  /*
+   * Shows the moving sub-step over the row under the pointer. Rows are
+   * positioned by the top-level steps (including their margins), so the
+   * sub-step is aligned with the row's step, not moved by its own height.
+   * Over another row than its owner's it's offset slightly toward the row it
+   * came from, so that it's seen as a sub-step and the row's step stays visible.
+   */
+  private updateSubStepYPosition(step: GanttStepElement, deltay: number) {
+    const owner: GanttStepElement = step.owner;
+    const row: GanttStepElement = this.findRowStepAt(this._getRelativeCapturePointY() + deltay);
+    let top: number = this.capturePointTopPx;
+    if (row && row !== owner) {
+      const movingDown: boolean = this.getSteps().indexOf(row) > this.getSteps().indexOf(owner);
+      top += this.getOffsetTop(row) - this.getOffsetTop(owner)
+        + (movingDown ? -GanttStepElement.SUBSTEP_MOVE_OFFSET : GanttStepElement.SUBSTEP_MOVE_OFFSET);
+    }
+    step.style.top = top + "px";
+  }
+
+  /*
+   * Top-level step of the row at the given y (relative to the content). A row
+   * is the step with its margins. Returns the first or the last row when y is
+   * above or below the rows.
+   */
+  private findRowStepAt(y: number): GanttStepElement {
+    const steps: Array<GanttStepElement> = this.getSteps();
+    for (const step of steps) {
+      if (y < (parseInt(step.style.top, 10) || 0) + getElementHeightWithMargin(step)) {
+        return step;
+      }
+    }
+    return steps[steps.length - 1];
   }
 
   private updateStepResizingRight(step: GanttStepElement, deltax: number) {
