@@ -24,6 +24,9 @@ export class GanttStepElement extends GanttSubStepsBase {
     /** @internal */
     static RESIZE_WIDTH: number = 10
 
+    /** @internal Pixels a sub-step moved over another row is offset toward the row it came from. */
+    static SUBSTEP_MOVE_OFFSET: number = 5
+
     static get styles() {
         return css`
         :host {
@@ -44,6 +47,12 @@ export class GanttStepElement extends GanttSubStepsBase {
 
         :host([moving]) {
             cursor: move;
+        }
+
+        /* A moving step, or a step with a moving sub-step, is shown above the other rows. */
+        :host([moving]),
+        :host(.sub-step-moving) {
+            z-index: 3;
         }
 
         :host([resizing]) {
@@ -139,6 +148,9 @@ export class GanttStepElement extends GanttSubStepsBase {
         }
         if (changedProperties.has('position')) {
             this.initUidByPosition();
+        }
+        if (changedProperties.has('moving') && this.substep) {
+            this.owner.classList.toggle('sub-step-moving', !!this.moving);
         }
         super.update(changedProperties);
     }

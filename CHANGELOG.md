@@ -4,6 +4,14 @@ All notable changes to `tltv-gantt-element` are documented here. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Sub-step dragged to another row is shown slightly offset from that row's
+  step, consistently, and above it.
+- Sub-steps no longer flicker when their owner step changes size.
+
 ## [1.1.1] - 2026-12-08
 
 ### Added

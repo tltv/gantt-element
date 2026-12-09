@@ -19,12 +19,16 @@ import {
   fixture,
   frames,
   macrotask,
+  mouse,
   rowSteps,
   waitForGantt,
 } from './fixture';
-import type { GanttElement, GanttStepElement } from './fixture';
+import type { GanttElement } from './fixture';
+import { GanttStepElement } from '../src/gantt-step-element';
 
 const DAY_PX = 40;
+/** Offset of a sub-step moved over another row. */
+const SUB_OFFSET = GanttStepElement.SUBSTEP_MOVE_OFFSET;
 const props = { ...APRIL_2020, resolution: Resolution.Day, zone: 'Europe/Helsinki' };
 const steps = [
   { attrs: { start: '2020-04-05T00:00:00', end: '2020-04-10T00:00:00', caption: 'A' } },
@@ -499,6 +503,96 @@ describe('sub-steps', () => {
     expect(moves).toHaveLength(1);
     expectDetail(moves[0], { uid: '0-0' });
     expect(sub.parentElement).toBe(rowSteps(gantt)[0]);
+  });
+
+  describe('moved over other rows', () => {
+    // Rows with margins are taller than the sub-step, like 5px margins on top-level steps.
+    const margins = 'margin-top: 5px; margin-bottom: 5px;';
+    const rows = [
+      { attrs: { start: '2020-04-01T00:00:00', end: '2020-04-11T00:00:00' }, style: margins },
+      { ...steps[1], style: margins },
+      {
+        attrs: { start: '2020-04-01T00:00:00', end: '2020-04-11T00:00:00' },
+        style: margins,
+        substeps: [{ attrs: { start: '2020-04-03T00:00:00', end: '2020-04-05T00:00:00' } }],
+      },
+      { ...steps[1], style: margins },
+      { ...steps[1], style: margins },
+    ];
+
+    function top(el: Element): number {
+      return el.getBoundingClientRect().top;
+    }
+
+    /** Presses the mouse on the step and moves it by dy, leaving the button down. */
+    async function pressAndMove(step: GanttStepElement, dy: number): Promise<[number, number]> {
+      const [x, y] = center(step);
+      mouse('mousedown', x, y, { target: step });
+      await frames(3);
+      for (let i = 1; i <= 4; i++) {
+        mouse('mousemove', x, y + (dy * i) / 4, { target: step });
+        await frames(1);
+      }
+      return [x, y + dy];
+    }
+
+    for (const rowDelta of [-2, -1, 1, 2]) {
+      test(`is shown ${SUB_OFFSET}px off the row's step toward its owner (${rowDelta} rows)`, async () => {
+        const gantt = await fixture(props, rows);
+        const owner = rowSteps(gantt)[2];
+        const sub = owner.querySelector('gantt-step-element') as GanttStepElement;
+        const target = rowSteps(gantt)[2 + rowDelta];
+        const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+        const [x, y] = await pressAndMove(sub, center(target)[1] - center(sub)[1]);
+        const offset = rowDelta > 0 ? -SUB_OFFSET : SUB_OFFSET;
+        expect(top(sub) - top(target)).toBeCloseTo(offset, 0);
+        mouse('mouseup', x, y, { target: sub });
+        await frames(3);
+        expect(moves).toHaveLength(1);
+        expectDetail(moves[0], { uid: '2-0', newUid: target.uid });
+      });
+    }
+
+    for (const rowDelta of [-1, 1]) {
+      test(`is shown above the row's step (${rowDelta} rows)`, async () => {
+        const gantt = await fixture(props, rows);
+        const sub = rowSteps(gantt)[2].querySelector('gantt-step-element') as GanttStepElement;
+        const target = rowSteps(gantt)[2 + rowDelta];
+        const [x, y] = await pressAndMove(sub, center(target)[1] - center(sub)[1]);
+        expect(document.elementFromPoint(...center(sub))).toBe(sub);
+        mouse('mouseup', x, y, { target: sub });
+        await frames(3);
+      });
+    }
+
+    test('is shown directly in its owner when moved back to its row', async () => {
+      const gantt = await fixture(props, rows);
+      const owner = rowSteps(gantt)[2];
+      const sub = owner.querySelector('gantt-step-element') as GanttStepElement;
+      const subTop = top(sub);
+      const [x, y] = await pressAndMove(sub, 80);
+      for (let i = 1; i <= 4; i++) {
+        mouse('mousemove', x, y - (80 * i) / 4, { target: sub });
+        await frames(1);
+      }
+      expect(top(sub)).toBeCloseTo(subTop, 0);
+      mouse('mouseup', x, y - 80, { target: sub });
+      await frames(3);
+    });
+
+    test('is shown over the row under the pointer in the gap between steps', async () => {
+      const gantt = await fixture(props, rows);
+      const owner = rowSteps(gantt)[2];
+      const sub = owner.querySelector('gantt-step-element') as GanttStepElement;
+      const target = rowSteps(gantt)[3];
+      const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+      // pointer in the top margin of the row below
+      const [x, y] = await pressAndMove(sub, top(target) - 2 - center(sub)[1]);
+      expect(top(sub) - top(target)).toBeCloseTo(-SUB_OFFSET, 0);
+      mouse('mouseup', x, y, { target: sub });
+      await frames(3);
+      expectDetail(moves[0], { newUid: target.uid });
+    });
   });
 
   test('resizing a sub-step', async () => {
