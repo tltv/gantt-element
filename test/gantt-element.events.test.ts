@@ -23,11 +23,12 @@ import {
   rowSteps,
   waitForGantt,
 } from './fixture';
-import type { GanttElement, GanttStepElement } from './fixture';
+import type { GanttElement } from './fixture';
+import { GanttStepElement } from '../src/gantt-step-element';
 
 const DAY_PX = 40;
-/** Offset of a sub-step moved over another row (GanttStepElement.SUBSTEP_MOVE_OFFSET). */
-const SUB_OFFSET = 5;
+/** Offset of a sub-step moved over another row. */
+const SUB_OFFSET = GanttStepElement.SUBSTEP_MOVE_OFFSET;
 const props = { ...APRIL_2020, resolution: Resolution.Day, zone: 'Europe/Helsinki' };
 const steps = [
   { attrs: { start: '2020-04-05T00:00:00', end: '2020-04-10T00:00:00', caption: 'A' } },

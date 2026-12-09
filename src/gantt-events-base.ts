@@ -663,7 +663,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     const owner: GanttStepElement = step.owner;
     const row: GanttStepElement = this.findRowStepAt(this._getRelativeCapturePointY() + deltay);
     let top: number = this.capturePointTopPx;
-    if (row && row !== owner) {
+    if (row !== owner) {
       const movingDown: boolean = this.getSteps().indexOf(row) > this.getSteps().indexOf(owner);
       top += this.getOffsetTop(row) - this.getOffsetTop(owner)
         + (movingDown ? -GanttStepElement.SUBSTEP_MOVE_OFFSET : GanttStepElement.SUBSTEP_MOVE_OFFSET);
