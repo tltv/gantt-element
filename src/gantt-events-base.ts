@@ -643,17 +643,13 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
         startDate = this.snappedStart;
         endDate = this.snappedEnd;
       } else {
-        let left: number = parseFloat(step.style.left);
-        if (step.substep) {
-          left += step.owner.offsetLeft;
-        }
-        startDate = this._timeline.getDateForLeftPosition(left);
+        const left: number = parseFloat(step.style.left);
+        startDate = this.getDateForStepLeft(step, left);
         if (move) {
           // keep the duration; the rendered width is rounded by layout (e.g. 1/64 px in WebKit)
           endDate = new Date(startDate.getTime() + (step.end.getTime() - step.start.getTime()));
         } else {
-          left += ElementUtil.getWidth(step);
-          endDate = this._timeline.getDateForLeftPosition(left);
+          endDate = this.getDateForStepLeft(step, left + ElementUtil.getWidth(step));
         }
       }
       step.start = startDate;
