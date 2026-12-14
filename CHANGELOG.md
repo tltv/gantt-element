@@ -6,6 +6,12 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `snapToResolution` option: moved and resized steps snap to the start of the
+  nearest hour, day, week, month or year.
+- `snapOffset` and `snapFunction` for adjusting the snapping points.
+
 ## [1.1.2] - 2026-12-09
 
 ### Added

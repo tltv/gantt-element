@@ -86,6 +86,7 @@
         Height:<input id="ganttheight" type="text" onchange="onHeightChange()" value="100%"></input>
         Fast Touch Mode:<input id="ganttfasttouchmode" type="checkbox" onchange="onFastTouchModeChange()" value="false" title="Fast Touch Mode makes touch move events more responsive but in expense of scrolling working anywhere over the content area."></input>
         Current Time:<input id="ganttcurrenttime" type="checkbox" onchange="onCurrentTimeChange()" title="Highlight current day in the timeline and show current time as a vertical line. Moves the range around today if needed."></input>
+        Snap:<input id="ganttsnap" type="checkbox" onchange="onSnapChange()" title="Moved and resized steps snap to the start of the nearest hour, day, week, month or year, depending on the resolution."></input>
       </div>
       <div class="wrapper-for-gantt">
         <div id="left-wrapper">
@@ -201,6 +202,10 @@
         gantt.currentTimeVisible = visible;
       }
 
+      function onSnapChange() {
+        document.getElementById("gantt").snapToResolution = document.getElementById("ganttsnap").checked;
+      }
+
       // Browsers (e.g. Firefox) restore form control values on page reload
       // without firing change events. Apply restored values to the gantt
       // so it matches the controls.
@@ -220,6 +225,7 @@
         if (isRestored("ganttheight")) onHeightChange();
         if (isRestored("ganttfasttouchmode")) onFastTouchModeChange();
         if (isRestored("ganttcurrenttime")) onCurrentTimeChange();
+        if (isRestored("ganttsnap")) onSnapChange();
       });
 
       // Keep the left panel aligned with the gantt: header as tall as the timeline, and

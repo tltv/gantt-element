@@ -67,6 +67,9 @@ Attributes and properties:
 | `movablesteps` | `movableSteps` | Steps can be moved in time (default). |
 | `resizablesteps` | `resizableSteps` | Steps can be resized (default). |
 | `movablestepsbetweenrows` | `movableStepsBetweenRows` | Steps can be moved to another row (default). |
+| `snaptoresolution` | `snapToResolution` | Moved and resized steps snap to the start of the nearest hour, day (midnight), week (`firstDayOfWeek`), month or year, depending on the resolution (default `false`). |
+| `snapoffset` | `snapOffset` | Shifts the snapping points by an ISO 8601 duration of wall-clock time, e.g. `PT8H` snaps to 08:00 in the `Day` resolution and `-P1D` to the last day of the month in `Month`. Weeks, days, hours, minutes and seconds are supported. |
+| | `snapFunction` | Custom snapping: `(date, context) => Date` returns the date a moved or resized step edge snaps to. `context`: `{ resolution, zone, firstDayOfWeek, edge, snap }`; `edge` is `'start'` or `'end'`, `snap(date)` is the default snapping. |
 | `alwaysshowhorizontalscrollbar` | `alwaysShowHorizontalScrollbar` | Always show the horizontal scroll bar of the content, e.g. to keep the rows aligned with a grid next to the gantt that shows one. |
 | `backgroundgridenabled` | `backgroundGridEnabled` | Show the background grid (default). |
 | `usealwayspxsizeinbackground` | `useAlwaysPxSizeInBackground` | Size the background grid in pixels also when the timeline fits (default `false`). |
@@ -113,6 +116,11 @@ CSS custom properties:
 | `--gantt-current-time-color` | `#e53935` | Color of the current time line. |
 
 The default slot takes the steps, one row each.
+
+With `snapToResolution`, a moved step's start snaps and its duration is kept;
+if its end was on a snapping point, the end snaps too (e.g. a month long step
+moved to the next month ends at the start of the month after it). A step
+moved only to another row keeps its dates. Resizing snaps the dragged edge.
 
 ### `<gantt-step-element>`
 

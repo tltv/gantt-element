@@ -8,6 +8,8 @@ import { BackgroundGridMixin } from './css-background-grid-mixin.js';
 import {getElementHeightWithMargin, DEFAULT_ZONE, formatDateTime, logDebug} from "./util/ganttUtil.js";
 import { presentUnlessFalse, trueUnlessFalse } from './util/converters.js';
 
+export type { GanttSnapContext, GanttSnapFunction } from './util/snap.js';
+
 
 /**
  * Gantt chart. Lays out its `<gantt-step-element>` children in rows on a time
