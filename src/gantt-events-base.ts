@@ -5,13 +5,17 @@ import * as GanttUtil from './util/ganttUtil.js';
 import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js';
 import { GanttStepsBase } from './gantt-steps-base.js';
 import { formatDateTime, getElementHeightWithMargin, logDebug } from './util/ganttUtil.js';
-import { trueUnlessFalse } from './util/converters.js';
+import { presentUnlessFalse, trueUnlessFalse } from './util/converters.js';
+import { GanttSnapContext, GanttSnapFunction, parseDuration, snapToResolution } from './util/snap.js';
 
 /** Public step interaction options of the gantt. */
 export interface GanttEventsInterface {
   movableSteps: boolean;
   resizableSteps: boolean;
   movableStepsBetweenRows: boolean;
+  snapToResolution: boolean;
+  snapOffset: string;
+  snapFunction: GanttSnapFunction;
   readonly touching: boolean;
 }
 
@@ -27,6 +31,24 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   @property({ reflect: true, converter: trueUnlessFalse }) resizableSteps: boolean = true;
   /** Steps can be moved to another row. Disable with `movablestepsbetweenrows="false"`. */
   @property({ reflect: true, converter: trueUnlessFalse }) movableStepsBetweenRows: boolean = true;
+  /**
+   * Moved and resized steps snap to the start of the nearest hour, day, week,
+   * month or year, depending on the resolution.
+   */
+  @property({ reflect: true, converter: presentUnlessFalse }) snapToResolution: boolean = false;
+  /**
+   * Shifts the snapping points (`snapToResolution`) from the slot starts by an
+   * ISO 8601 duration of wall-clock time, e.g. `PT8H` snaps to 08:00 in the
+   * `Day` resolution and `-P1D` to the last day of the month in `Month`.
+   * Weeks, days, hours, minutes and seconds are supported.
+   */
+  @property({ reflect: true }) snapOffset: string;
+  /**
+   * Custom snapping for `snapToResolution`: called with the date under a
+   * moved or resized step edge, returns the date to snap to.
+   * `context.snap(date)` gives the default snapping.
+   */
+  @property({ attribute: false }) snapFunction: GanttSnapFunction;
   /** True while a touch on the gantt is active (read only). */
   @property({ reflect: true, type: Boolean }) touching: boolean = false;
 
@@ -58,6 +80,10 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   private capturePointTopRelativeToContentPx: number;
   private capturePointWidthPx: number;
   private resizingFromLeft: boolean;
+  /* Dates of the step being moved or resized with snapToResolution, null without snapping. */
+  private snappedStart: Date;
+  private snappedEnd: Date;
+  private _invalidSnapOffsetWarned: string;
   private insideTapTimeWindow: boolean = true;
   private touchStartTime: number;
   private _lastTouchStartEvent: TouchEvent;
@@ -424,6 +450,8 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     this._eventTargetStep = step;
     this.capturePoint = GanttUtil.getPointForEvent(event, this._container);
     this.movePoint = null;
+    this.snappedStart = null;
+    this.snappedEnd = null;
     if (!step) {
       return;
     }
@@ -479,7 +507,71 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   }
 
   private moveStepHorizontally(step: GanttStepElement, deltax: number) {
+    if (this.snapToResolution) {
+      // Not moved horizontally (e.g. only to another row) keeps the dates.
+      const start: Date = deltax === 0 ? step.start
+        : this.snapDate(this.getDateForStepLeft(step, this.capturePointLeftPx + deltax), 'start');
+      let end: Date = new Date(start.getTime() + (step.end.getTime() - step.start.getTime()));
+      if (deltax !== 0 && this.snapDate(step.end, 'end').getTime() === step.end.getTime()) {
+        // End on a snapping point stays on one, e.g. a month long step is moved to the start of the next month.
+        const snappedEnd: Date = this.snapDate(end, 'end');
+        end = snappedEnd.getTime() > start.getTime() ? snappedEnd : end;
+      }
+      this.setSnappedStepRange(step, start, end, true);
+      return;
+    }
     step.style.left = this.capturePointLeftPx + deltax + "px";
+  }
+
+  /*
+   * Snapped date for a step edge: the default snapping or snapFunction. The
+   * date is returned as is when snapping fails.
+   */
+  private snapDate(date: Date, edge: 'start' | 'end'): Date {
+    if (!date) {
+      return date;
+    }
+    const resolution = this._timeline.resolution;
+    const zone = this.getTimeZone();
+    const firstDayOfWeek = this._timeline.firstDayOfWeek;
+    const offset = this.snapOffset ? parseDuration(this.snapOffset) : 0;
+    if (offset === null && this._invalidSnapOffsetWarned !== this.snapOffset) {
+      this._invalidSnapOffsetWarned = this.snapOffset;
+      console.warn(`Invalid snapOffset "${this.snapOffset}", expected an ISO 8601 duration like "PT8H"`);
+    }
+    const context: GanttSnapContext = {
+      resolution, zone, firstDayOfWeek, edge,
+      snap: (d: Date) => snapToResolution(d, resolution, zone, firstDayOfWeek, offset ?? 0),
+    };
+    const snapped = this.snapFunction ? this.snapFunction(date, context) : context.snap(date);
+    return snapped instanceof Date && !isNaN(snapped.getTime()) ? snapped : date;
+  }
+
+  /* Date at the given 'left' of the step: relative to the content, or to the owner for a sub-step. */
+  private getDateForStepLeft(step: GanttStepElement, left: number): Date {
+    return this._timeline.getDateForLeftPosition(step.substep ? left + step.owner.offsetLeft : left);
+  }
+
+  /* 'left' of the step for the given date, see getDateForStepLeft(). */
+  private getStepLeftForDate(step: GanttStepElement, date: Date): number {
+    const left = this._timeline.getLeftPositionForDate(date);
+    return step.substep ? left - step.owner.offsetLeft : left;
+  }
+
+  /*
+   * Positions the step being moved or resized with snapToResolution between
+   * the given dates, if the end is after the start (or equal to it, when
+   * allowed). Otherwise keeps the last position.
+   */
+  private setSnappedStepRange(step: GanttStepElement, start: Date, end: Date, allowEmpty: boolean = false) {
+    if (end.getTime() < start.getTime() || (!allowEmpty && end.getTime() === start.getTime())) {
+      return;
+    }
+    const left: number = this.getStepLeftForDate(step, start);
+    step.style.left = left + "px";
+    step.style.width = (this.getStepLeftForDate(step, end) - left) + "px";
+    this.snappedStart = start;
+    this.snappedEnd = end;
   }
 
   private updateMoveElementFor(step: GanttStepElement) {
@@ -546,17 +638,19 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     const positionedByPointer: boolean = step.style.left.endsWith('px');
     if(positionedByPointer && ((move && this.movableSteps) || (!move && this.resizableSteps))) {
       // calculate new start/end dates for moved/resized step
-      let left: number = parseFloat(step.style.left);
-      if (step.substep) {
-        left += step.owner.offsetLeft;
-      }
-      startDate = this._timeline.getDateForLeftPosition(left);
-      if (move) {
-        // keep the duration; the rendered width is rounded by layout (e.g. 1/64 px in WebKit)
-        endDate = new Date(startDate.getTime() + (step.end.getTime() - step.start.getTime()));
+      if (this.snappedStart) {
+        // snapToResolution: positions are calculated from the snapped dates, not the other way round
+        startDate = this.snappedStart;
+        endDate = this.snappedEnd;
       } else {
-        left += ElementUtil.getWidth(step);
-        endDate = this._timeline.getDateForLeftPosition(left);
+        const left: number = parseFloat(step.style.left);
+        startDate = this.getDateForStepLeft(step, left);
+        if (move) {
+          // keep the duration; the rendered width is rounded by layout (e.g. 1/64 px in WebKit)
+          endDate = new Date(startDate.getTime() + (step.end.getTime() - step.start.getTime()));
+        } else {
+          endDate = this.getDateForStepLeft(step, left + ElementUtil.getWidth(step));
+        }
       }
       step.start = startDate;
       step.end = endDate;
@@ -687,6 +781,12 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   }
 
   private updateStepResizingRight(step: GanttStepElement, deltax: number) {
+    if (this.snapToResolution) {
+      const end: Date = deltax === 0 ? step.end
+        : this.snapDate(this.getDateForStepLeft(step, this.capturePointLeftPx + this.capturePointWidthPx + deltax), 'end');
+      this.setSnappedStepRange(step, step.start, end);
+      return;
+    }
     const newWidth: number = this.capturePointWidthPx + deltax;
     if (newWidth >= GanttStepElement.RESIZE_WIDTH) {
       step.style.left = this.capturePointLeftPx + "px";
@@ -695,6 +795,12 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   }
 
   private updateStepResizingLeft(step: GanttStepElement, deltax: number) {
+    if (this.snapToResolution) {
+      const start: Date = deltax === 0 ? step.start
+        : this.snapDate(this.getDateForStepLeft(step, this.capturePointLeftPx + deltax), 'start');
+      this.setSnappedStepRange(step, start, step.end);
+      return;
+    }
     const newLeft: number = this.capturePointLeftPx + deltax;
     const newWidth: number = this.capturePointWidthPx - deltax;
     if (newWidth >= GanttStepElement.RESIZE_WIDTH) {
