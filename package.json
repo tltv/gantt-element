@@ -27,7 +27,7 @@
     "./dist/src/gantt-step-element.js"
   ],
   "dependencies": {
-    "tltv-timeline-element": "^1.1.4"
+    "tltv-timeline-element": "^1.1.5"
   },
   "devDependencies": {
     "@custom-elements-manifest/analyzer": "^0.11.0",
