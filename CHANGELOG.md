@@ -4,13 +4,17 @@ All notable changes to `tltv-gantt-element` are documented here. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.1.3] - 2026-12-15
 
 ### Added
 
 - `snapToResolution` option: moved and resized steps snap to the start of the
   nearest hour, day, week, month or year.
 - `snapOffset` and `snapFunction` for adjusting the snapping points.
+
+### Changed
+
+- Requires `tltv-timeline-element` 1.1.5.
 
 ## [1.1.2] - 2026-12-09
 
@@ -149,6 +153,7 @@ project follows [Semantic Versioning](https://semver.org/).
 Changes before 1.0.34 are not listed here; see the
 [commit history](https://github.com/tltv/gantt-element/commits/master).
 
+[1.1.3]: https://github.com/tltv/gantt-element/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/tltv/gantt-element/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/tltv/gantt-element/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/tltv/gantt-element/compare/v1.0.37...v1.1.0
