@@ -699,4 +699,42 @@ describe('sub-steps', () => {
     await drag(right - 3, y, DAY_PX, 0);
     expect(resizes).toHaveLength(0);
   });
+
+  describe('moving a step with sub-steps two days later and one row down', () => {
+    test('posponedMoveDOMChanges: sub-steps are moved with the step at once', async () => {
+      const gantt = await fixture(props, withSubsteps);
+      gantt.posponedMoveDOMChanges = true;
+      const owner = rowSteps(gantt)[0];
+      const sub = substepOf(gantt);
+      const dropped = sub.getBoundingClientRect().left + 2 * DAY_PX;
+      const [x, y] = center(owner);
+      mouse('mousedown', x, y, { target: owner });
+      await frames(3);
+      mouse('mousemove', x + 2 * DAY_PX, y + 30, { target: owner });
+      await frames(1);
+      // sub-step position on every frame from the drop on (the handler hasn't updated it)
+      const lefts: number[] = [];
+      let recording = true;
+      const record = () => {
+        if (recording) {
+          lefts.push(sub.getBoundingClientRect().left);
+          requestAnimationFrame(record);
+        }
+      };
+      mouse('mouseup', x + 2 * DAY_PX, y + 30, { target: owner });
+      record();
+      await frames(10);
+      recording = false;
+      expect(lefts.filter(left => Math.abs(left - dropped) > 0.5)).toEqual([]);
+      expect([sub.getAttribute('start'), sub.getAttribute('end')]).toEqual(['2020-04-05T00:00:00', '2020-04-07T00:00:00']);
+    });
+
+    test('sub-steps are left to the ganttStepMove handler without posponedMoveDOMChanges', async () => {
+      const gantt = await fixture(props, withSubsteps);
+      const sub = substepOf(gantt);
+      await drag(...center(rowSteps(gantt)[0]), 2 * DAY_PX, 30);
+      await waitForGantt(gantt);
+      expect([sub.getAttribute('start'), sub.getAttribute('end')]).toEqual(['2020-04-03T00:00:00', '2020-04-05T00:00:00']);
+    });
+  });
 });

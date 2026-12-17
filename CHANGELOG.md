@@ -9,6 +9,8 @@ project follows [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Step moved up to another row no longer flickers.
+- With `posponedMoveDOMChanges`, sub-steps move with their step at once
+  instead of flickering at their old dates.
 
 ## [1.1.3] - 2026-12-15
 

@@ -90,6 +90,20 @@ export function parseDateTime(value: string, timeZone?: string): Date {
     }
 }
 
+/** Milliseconds of the date's wall time in the given time zone, counted as if it were UTC. */
+function wallTimeMs(date: Date, timeZone?: string): number {
+    return Date.parse(`${formatDateTime(date, timeZone)}Z`);
+}
+
+/**
+ * The date moved by the change of wall time from 'from' to 'to' in the given
+ * time zone, e.g. a day later at the same time of day across a DST change.
+ */
+export function shiftByWallTime(date: Date, from: Date, to: Date, timeZone?: string): Date {
+    const shifted = wallTimeMs(date, timeZone) + wallTimeMs(to, timeZone) - wallTimeMs(from, timeZone);
+    return parseDateTime(new Date(shifted).toISOString().substring(0, 19), timeZone);
+}
+
 /** Formats the instant as a wall time "yyyy-MM-ddTHH:mm:ss" in the given time zone (the browser's time zone when not given). */
 export function formatDateTime(date: Date, timeZone?: string): string {
     return formatInZone(date, timeZone ?? browserTimeZone(), DATE_TIME_FORMAT);
