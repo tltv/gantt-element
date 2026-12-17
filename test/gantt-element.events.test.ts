@@ -315,6 +315,24 @@ describe('move between rows', () => {
     await expect.poll(() => [b.style.top, a.style.top]).toEqual(['0px', '30px']);
   });
 
+  test.each([
+    ['down', 0, 30],
+    ['up', 1, -30],
+  ])('rows are laid out in the new order on drop when moving %s', async (_, index, dy) => {
+    const gantt = await fixture(props, steps);
+    const [a, b] = rowSteps(gantt);
+    const moved = rowSteps(gantt)[index];
+    const [x, y] = center(moved);
+    mouse('mousedown', x, y, { target: moved });
+    await frames(3);
+    mouse('mousemove', x, y + dy, { target: moved });
+    await frames(1);
+    mouse('mouseup', x, y + dy, { target: moved });
+    // synchronously, before slotchange: no frame with the rows in old positions
+    expect([b.style.top, a.style.top]).toEqual(['0px', '30px']);
+    await waitForGantt(gantt);
+  });
+
   test('dragging diagonally moves between rows and in time', async () => {
     const gantt = await fixture(props, steps);
     const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');

@@ -722,6 +722,11 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       steps.splice(fromIndex, 1);
       this.removeChild(step);
       this.insertBefore(step, insertBeforeStep);
+      // Position the rows in the new order right away. Otherwise they keep the
+      // old positions until slotchange, and a step moved up is painted under
+      // the step it was moved over (DOM order), which then jumps a row down.
+      steps.splice(insertBeforeStep ? steps.indexOf(insertBeforeStep) : steps.length, 0, step);
+      this.updateStepsYPosition(steps);
     }
   }
 

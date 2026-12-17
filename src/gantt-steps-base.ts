@@ -153,14 +153,17 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
     private initStepsYPosition() {
         // set top positions for steps
         // do it in next event loop to make sure all steps are rendered at right positions, taking into account margins
-        setTimeout(() => {
-            let currentTopPosition: number = 0;
-            this._steps.forEach((step) => {
-                if (!step.substep) {
-                    step.style.top = currentTopPosition + "px";
-                    currentTopPosition += getElementHeightWithMargin(step);
-                }
-            });
-        }, 0);
+        setTimeout(() => this.updateStepsYPosition(this._steps), 0);
+    }
+
+    /** Sets the top positions of the given steps, in the given row order. */
+    protected updateStepsYPosition(steps: Array<GanttStepElement>) {
+        let currentTopPosition: number = 0;
+        steps.forEach((step) => {
+            if (!step.substep) {
+                step.style.top = currentTopPosition + "px";
+                currentTopPosition += getElementHeightWithMargin(step);
+            }
+        });
     }
 }
