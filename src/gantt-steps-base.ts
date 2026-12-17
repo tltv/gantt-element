@@ -15,7 +15,12 @@ export interface GanttStepsInterface {
 export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements GanttStepsInterface {
 
     protected _steps: Array<GanttStepElement> = [];
-    
+    /**
+     * Rows shown in the order expected after a move between rows whose DOM
+     * changes are postponed (posponedMoveDOMChanges), until the DOM is updated.
+     */
+    private _pendingRowOrder: Array<GanttStepElement> = null;
+
     @query('#gantt-container') protected _ganttContainer: HTMLDivElement;
     @query('#content') protected _content: HTMLDivElement;
 
@@ -73,15 +78,18 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
     protected handleSlotchange(e: Event) {
         const slot: HTMLSlotElement = <HTMLSlotElement>e.target;
         this._steps = slot.assignedElements({ flatten: true }).map(element => <GanttStepElement>element);
+        // the DOM order decides the rows again, also when a postponed move was handled differently
+        this._pendingRowOrder = null;
         this._steps.forEach((step, index) => step.position = index);
         this.initStepsYPosition();
         logDebug(this, `GanttElement.handleSlotchange ended with ${this._steps.length} step(s)`);
     }
 
     protected findStepIndexAt(topY: number): number {
+        const steps: Array<GanttStepElement> = this.getRowSteps();
         let step: GanttStepElement;
-        for (let index = 0; index < this._steps.length; index++) {
-            step = this._steps[index];
+        for (let index = 0; index < steps.length; index++) {
+            step = steps[index];
             if (this.isBetween(topY, this.getOffsetTop(step),
                 (this.getOffsetTop(step) + step.offsetHeight))) {
                 return index;
@@ -116,13 +124,14 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
             logDebug(this, "findStepElement returns same: Y " + newY + " between " + startTopY + "-" + startBottomY);
             return startFromStep;
         }
-        const startIndex: number = this._steps.indexOf(startFromStep);
+        const steps: Array<GanttStepElement> = this.getRowSteps();
+        const startIndex: number = steps.indexOf(startFromStep);
         let stepCandidate: GanttStepElement;
         let i: number = startIndex;
         if (deltay > 0) {
             i++;
-            for (; i < this._steps.length; i++) {
-                stepCandidate = this._steps[i];
+            for (; i < steps.length; i++) {
+                stepCandidate = steps[i];
                 if (this.isBetween(newY, this.getOffsetTop(stepCandidate),
                     (this.getOffsetTop(stepCandidate) + stepCandidate.offsetHeight))) {
                     return stepCandidate;
@@ -131,7 +140,7 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
         } else if (deltay < 0) {
             i--;
             for (; i >= 0; i--) {
-                stepCandidate = this._steps[i];
+                stepCandidate = steps[i];
                 if (this.isBetween(newY, this.getOffsetTop(stepCandidate),
                     (this.getOffsetTop(stepCandidate) + stepCandidate.offsetHeight))) {
                     return stepCandidate;
@@ -153,14 +162,36 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
     private initStepsYPosition() {
         // set top positions for steps
         // do it in next event loop to make sure all steps are rendered at right positions, taking into account margins
-        setTimeout(() => {
-            let currentTopPosition: number = 0;
-            this._steps.forEach((step) => {
-                if (!step.substep) {
-                    step.style.top = currentTopPosition + "px";
-                    currentTopPosition += getElementHeightWithMargin(step);
-                }
-            });
-        }, 0);
+        // row order is read when run, so that a postponed move made meanwhile is not undone
+        setTimeout(() => this.updateStepsYPosition(this.getRowSteps()), 0);
+    }
+
+    /**
+     * The top-level steps in the order of the rows shown. Same as getSteps(),
+     * except after a move between rows whose DOM changes are postponed: then
+     * the rows are shown in the expected new order until the DOM is updated.
+     */
+    protected getRowSteps(): Array<GanttStepElement> {
+        return this._pendingRowOrder ?? this._steps;
+    }
+
+    /**
+     * Shows the rows in the given order without changing the DOM, which is left
+     * to the handler of a postponed move. The next slotchange resets the order.
+     */
+    protected showPendingRowOrder(steps: Array<GanttStepElement>) {
+        this._pendingRowOrder = steps;
+        this.updateStepsYPosition(steps);
+    }
+
+    /** Sets the top positions of the given steps, in the given row order. */
+    protected updateStepsYPosition(steps: Array<GanttStepElement>) {
+        let currentTopPosition: number = 0;
+        steps.forEach((step) => {
+            if (!step.substep) {
+                step.style.top = currentTopPosition + "px";
+                currentTopPosition += getElementHeightWithMargin(step);
+            }
+        });
     }
 }
