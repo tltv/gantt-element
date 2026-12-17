@@ -652,8 +652,12 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
           endDate = this.getDateForStepLeft(step, left + ElementUtil.getWidth(step));
         }
       }
+      const previousStart: Date = step.start;
       step.start = startDate;
       step.end = endDate;
+      if (move && this.posponedMoveDOMChanges) {
+        this.shiftSubStepsWithOwner(step, previousStart);
+      }
     }
 
     if (move) {
@@ -708,6 +712,23 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
         }
       }));
     }
+  }
+
+  /*
+   * Moves the sub-steps of a moved step by the same wall time as the step, as
+   * the handler of a postponed move is expected to do (e.g. gantt-flow). They
+   * move with the step while it's dragged; otherwise they would be shown at
+   * their old dates until the handler updates them.
+   */
+  private shiftSubStepsWithOwner(step: GanttStepElement, previousStart: Date) {
+    if (step.substep || !previousStart || previousStart.getTime() === step.start.getTime()) {
+      return;
+    }
+    const zone = this.getTimeZone();
+    step.getSubSteps().forEach(substep => {
+      substep.start = GanttUtil.shiftByWallTime(substep.start, previousStart, step.start, zone);
+      substep.end = GanttUtil.shiftByWallTime(substep.end, previousStart, step.start, zone);
+    });
   }
 
   private moveStepPosition(step: GanttStepElement, newStepUid: string) {

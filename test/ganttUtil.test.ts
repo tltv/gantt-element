@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { formatDateTime, parseDateTime, whenReady } from '../src/util/ganttUtil';
+import { formatDateTime, parseDateTime, shiftByWallTime, whenReady } from '../src/util/ganttUtil';
 
 describe('whenReady', () => {
   test('resolves without waiting for a frame when already ready', async () => {
@@ -74,5 +74,23 @@ describe('formatDateTime', () => {
   test('round trip with parseDateTime', () => {
     const date = new Date('2020-07-01T12:34:56Z');
     expect(parseDateTime(formatDateTime(date, 'Asia/Tokyo'), 'Asia/Tokyo').getTime()).toBe(date.getTime());
+  });
+});
+
+describe('shiftByWallTime', () => {
+  const zone = 'Europe/Helsinki';
+  const at = (wall: string) => parseDateTime(wall, zone);
+  const shift = (date: string, from: string, to: string) =>
+    formatDateTime(shiftByWallTime(at(date), at(from), at(to), zone), zone);
+
+  test('moves by the change of wall time', () => {
+    expect(shift('2020-04-03T10:00:00', '2020-04-01T00:00:00', '2020-04-03T12:00:00')).toBe('2020-04-05T22:00:00');
+    expect(shift('2020-04-03T10:00:00', '2020-04-03T00:00:00', '2020-04-01T00:00:00')).toBe('2020-04-01T10:00:00');
+  });
+
+  // DST starts on 2020-03-29 in Helsinki: the day is 23 hours long.
+  test('keeps the time of day across a DST change', () => {
+    expect(shift('2020-03-30T08:00:00', '2020-03-28T00:00:00', '2020-03-29T00:00:00')).toBe('2020-03-31T08:00:00');
+    expect(shift('2020-03-28T08:00:00', '2020-03-27T00:00:00', '2020-03-29T00:00:00')).toBe('2020-03-30T08:00:00');
   });
 });
