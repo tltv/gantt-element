@@ -365,6 +365,74 @@ describe('move between rows', () => {
     expect(rowSteps(gantt)).toEqual([a, b]);
     expect(a.style.pointerEvents).toBe('none');
   });
+
+  describe('posponedMoveDOMChanges: moving the last of three steps up to the first row', () => {
+    const threeSteps = [
+      ...steps,
+      { attrs: { start: '2020-04-16T00:00:00', end: '2020-04-18T00:00:00', caption: 'C' } },
+    ];
+
+    /** Drags C to the first row, then returns synchronously after the mouseup, before slotchange. */
+    async function dropCOnFirstRow(gantt: GanttElement) {
+      const c = rowSteps(gantt)[2];
+      const [x, y] = center(c);
+      mouse('mousedown', x, y, { target: c });
+      await frames(3);
+      mouse('mousemove', x, y - 60, { target: c });
+      await frames(1);
+      mouse('mouseup', x, y - 60, { target: c });
+    }
+
+    const tops = (...s: GanttStepElement[]) => s.map(step => step.style.top);
+
+    test('rows are shown in the new order at once, the DOM is left as is', async () => {
+      const gantt = await fixture(props, threeSteps);
+      gantt.posponedMoveDOMChanges = true;
+      const [a, b, c] = rowSteps(gantt);
+      await dropCOnFirstRow(gantt);
+      expect(tops(c, a, b)).toEqual(['0px', '30px', '60px']);
+      await waitForGantt(gantt);
+      expect(rowSteps(gantt)).toEqual([a, b, c]);
+      expect(tops(c, a, b)).toEqual(['0px', '30px', '60px']);
+    });
+
+    test('rows stay in place when the handler updates the DOM', async () => {
+      const gantt = await fixture(props, threeSteps);
+      gantt.posponedMoveDOMChanges = true;
+      const [a, b, c] = rowSteps(gantt);
+      await dropCOnFirstRow(gantt);
+      await macrotask();
+      gantt.insertBefore(c, a);
+      expect(tops(c, a, b)).toEqual(['0px', '30px', '60px']);
+      await waitForGantt(gantt);
+      expect(rowSteps(gantt)).toEqual([c, a, b]);
+      expect(tops(c, a, b)).toEqual(['0px', '30px', '60px']);
+      expect(c.position).toBe(0);
+    });
+
+    test('rows are shown in the DOM order again when the handler keeps the old order', async () => {
+      const gantt = await fixture(props, threeSteps);
+      gantt.posponedMoveDOMChanges = true;
+      const [a, b, c] = rowSteps(gantt);
+      await dropCOnFirstRow(gantt);
+      await macrotask();
+      // e.g. gantt-flow rejecting the move re-adds the steps in the old order
+      [a, b, c].forEach(step => gantt.appendChild(step));
+      await waitForGantt(gantt);
+      await expect.poll(() => tops(a, b, c)).toEqual(['0px', '30px', '60px']);
+    });
+
+    test('background click before the DOM is updated gives the shown row index', async () => {
+      const gantt = await fixture(props, threeSteps);
+      gantt.posponedMoveDOMChanges = true;
+      const clicks = collect<BackgroundClickDetail>(gantt, 'ganttBackgroundClick');
+      await dropCOnFirstRow(gantt);
+      await waitForGantt(gantt);
+      await click(...contentPoint(gantt, 2.5 * DAY_PX, 45));
+      expect(clicks).toHaveLength(1);
+      expectDetail(clicks[0], { index: 1 });
+    });
+  });
 });
 
 describe('resize', () => {

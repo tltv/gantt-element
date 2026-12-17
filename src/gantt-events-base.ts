@@ -436,11 +436,11 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
 
   private calculateNewStepYPosition(step: GanttStepElement) {
     // calculate current 'top' value based on other steps.
-    const rowIndex = this.getSteps().indexOf(step);
+    const rowIndex = this.getRowSteps().indexOf(step);
     if(rowIndex > 0) {
-      return parseInt(this.getSteps()[rowIndex-1].style.top, 10) + getElementHeightWithMargin(this.getSteps()[rowIndex-1]);
-    } else if(this.getSteps().length > 1) {
-      return parseInt(this.getSteps()[rowIndex+1].style.top, 10) - getElementHeightWithMargin(step);
+      return parseInt(this.getRowSteps()[rowIndex-1].style.top, 10) + getElementHeightWithMargin(this.getRowSteps()[rowIndex-1]);
+    } else if(this.getRowSteps().length > 1) {
+      return parseInt(this.getRowSteps()[rowIndex+1].style.top, 10) - getElementHeightWithMargin(step);
     } else {
       return 0;
     }
@@ -666,9 +666,16 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
           if(!this.posponedMoveDOMChanges) {
             this.moveStepPosition(step, newStepUid);
           } else {
-            // disable pointer events on step to avoid user interaction with it until 
+            // disable pointer events on step to avoid user interaction with it until
             // DOM structure is updated after move event is dispatched and handled.
             step.style.pointerEvents = 'none';
+            // Show the rows in the expected order meanwhile, without touching the
+            // DOM (e.g. Vaadin Flow keeps its own order of the elements). Otherwise
+            // a step moved up is painted under the step it was moved over.
+            const steps = this.getRowStepsAfterMove(step, newStepUid);
+            if (steps) {
+              this.showPendingRowOrder(steps);
+            }
           }
         } else {
           this.resetBarYPosition(step);
@@ -705,29 +712,30 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
 
   private moveStepPosition(step: GanttStepElement, newStepUid: string) {
     // avoid editing this._steps directly here (let LitElement do it automatically when DOM structure changes)
-    const steps = [...this._steps];
-    const movedOverStep = steps.find(step => step.uid === newStepUid);
-    const fromIndex = steps.indexOf(step);
-    const toIndex = steps.indexOf(movedOverStep);
-    if (movedOverStep) {
-      let insertBeforeStep;
-      if(toIndex + 1 >= steps.length) {
-        // move after the last step
-        insertBeforeStep = null;
-      } else if(fromIndex <= toIndex) {
-        insertBeforeStep = steps[toIndex + 1];
-      } else {
-        insertBeforeStep = movedOverStep;
-      }
-      steps.splice(fromIndex, 1);
+    const steps = this.getRowStepsAfterMove(step, newStepUid);
+    if (steps) {
       this.removeChild(step);
-      this.insertBefore(step, insertBeforeStep);
+      this.insertBefore(step, steps[steps.indexOf(step) + 1] ?? null);
       // Position the rows in the new order right away. Otherwise they keep the
       // old positions until slotchange, and a step moved up is painted under
       // the step it was moved over (DOM order), which then jumps a row down.
-      steps.splice(insertBeforeStep ? steps.indexOf(insertBeforeStep) : steps.length, 0, step);
       this.updateStepsYPosition(steps);
     }
+  }
+
+  /*
+   * Rows in the order after the step is moved to the row of the step with the
+   * given uid, or null if there's no such step.
+   */
+  private getRowStepsAfterMove(step: GanttStepElement, newStepUid: string): Array<GanttStepElement> {
+    const steps = [...this.getRowSteps()];
+    const toIndex = steps.findIndex(s => s.uid === newStepUid);
+    if (toIndex < 0) {
+      return null;
+    }
+    steps.splice(steps.indexOf(step), 1);
+    steps.splice(toIndex, 0, step);
+    return steps;
   }
 
   private updateStepYPosition(step: GanttStepElement, deltay: number) {
@@ -763,7 +771,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     const row: GanttStepElement = this.findRowStepAt(this._getRelativeCapturePointY() + deltay);
     let top: number = this.capturePointTopPx;
     if (row !== owner) {
-      const movingDown: boolean = this.getSteps().indexOf(row) > this.getSteps().indexOf(owner);
+      const movingDown: boolean = this.getRowSteps().indexOf(row) > this.getRowSteps().indexOf(owner);
       top += this.getOffsetTop(row) - this.getOffsetTop(owner)
         + (movingDown ? -GanttStepElement.SUBSTEP_MOVE_OFFSET : GanttStepElement.SUBSTEP_MOVE_OFFSET);
     }
@@ -776,7 +784,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
    * above or below the rows.
    */
   private findRowStepAt(y: number): GanttStepElement {
-    const steps: Array<GanttStepElement> = this.getSteps();
+    const steps: Array<GanttStepElement> = this.getRowSteps();
     for (const step of steps) {
       if (y < (parseInt(step.style.top, 10) || 0) + getElementHeightWithMargin(step)) {
         return step;
