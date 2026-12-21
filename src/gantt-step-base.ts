@@ -20,6 +20,12 @@ export class GanttStepBase extends LitElement {
     @property({ reflect: true, converter: trueUnlessFalse }) public movable: boolean = true;
     /** Unique id used in event details. Defaults to the row position; sub-steps get `<owner uid>-<position>`. */
     @property() public uid: string;
+    /**
+     * Uid of the parent step in a tree of steps, e.g. a tree grid next to the
+     * gantt. Rows of a branch (the step and its descendants right below it)
+     * are dragged up and down together. Only for top-level steps.
+     */
+    @property({ reflect: true }) public parentUid: string;
 
     /**
      * Inclusive start. The `start` attribute ("yyyy-MM-ddTHH:mm:ss") is a wall
@@ -137,6 +143,12 @@ export class GanttStepBase extends LitElement {
     @property({ reflect: true, type: Boolean }) public resizing: boolean;
     /** True while the step is being moved (read only). */
     @property({ reflect: true, type: Boolean }) public moving: boolean;
+    /**
+     * Read only: while the step is dragged with the gantt's `liveRowReordering`,
+     * "child" when it would get a new parent, "root" when it would become a
+     * top-level step. Not set otherwise.
+     */
+    @property({ reflect: true, attribute: 'new-parent' }) public newParent: 'child' | 'root';
     /* Should be in sync with Gantt's 'resizableSteps' property. */
     /** @internal */
     @property({ reflect: true, converter: trueUnlessFalse }) resizableSteps: boolean = true;

@@ -126,6 +126,8 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
         --gantt-element-width: 100%;
         --gantt-element-height: auto;
         --gantt-current-time-color: #e53935;
+        --gantt-new-parent-color: rgba(25, 118, 210, 0.22);
+        --gantt-new-parent-range-color: rgba(25, 118, 210, 0.07);
 
         width: var(--gantt-element-width);
         height: var(--gantt-element-height);
@@ -169,6 +171,21 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
         z-index: 1;
       }
 
+      /* New parent of a dragged step (liveRowReordering), behind the steps. */
+      .new-parent {
+        position: absolute;
+        left: 0;
+        right: 0;
+        z-index: 0;
+        pointer-events: none;
+      }
+      #new-parent-row {
+        background: var(--gantt-new-parent-color);
+      }
+      #new-parent-range {
+        background: var(--gantt-new-parent-range-color);
+      }
+
       #mv-el {
         position: absolute;
 				top: 0;
@@ -202,6 +219,8 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
       </timeline-element>
       <div id="container">
         <div id="content">
+          <div id="new-parent-row" class="new-parent" style="display: none;"></div>
+          <div id="new-parent-range" class="new-parent" style="display: none;"></div>
           <slot @slotchange=${this.handleSlotchange}></slot>
           <div id="current-time" style="display: none;"></div>
         </div>

@@ -435,6 +435,379 @@ describe('move between rows', () => {
   });
 });
 
+describe('move a branch between rows', () => {
+  const liveProps = { ...props, liveRowReordering: true };
+  // A > A1 > A2, B and C, uids in lower case
+  const tree = [
+    { attrs: { uid: 'a', start: '2020-04-05T00:00:00', end: '2020-04-10T00:00:00', caption: 'A' } },
+    { attrs: { uid: 'a1', parentuid: 'a', start: '2020-04-06T00:00:00', end: '2020-04-08T00:00:00', caption: 'A1' } },
+    { attrs: { uid: 'a2', parentuid: 'a1', start: '2020-04-07T00:00:00', end: '2020-04-09T00:00:00', caption: 'A2' } },
+    { attrs: { uid: 'b', start: '2020-04-12T00:00:00', end: '2020-04-15T00:00:00', caption: 'B' } },
+    { attrs: { uid: 'c', start: '2020-04-16T00:00:00', end: '2020-04-18T00:00:00', caption: 'C' } },
+  ];
+  const tops = (...s: GanttStepElement[]) => s.map(step => step.style.top);
+  const uids = (s: GanttStepElement[]) => s.map(step => step.uid);
+
+  /** Drags the step by dx, dy and returns synchronously after the last mousemove, before mouseup. */
+  async function dragWithoutDrop(step: GanttStepElement, dx: number, dy: number): Promise<[number, number]> {
+    const [x, y] = center(step);
+    mouse('mousedown', x, y, { target: step });
+    await frames(3);
+    mouse('mousemove', x + dx, y + dy, { target: step });
+    await frames(1);
+    return [x + dx, y + dy];
+  }
+
+  test('while dragged, rows are shown in the order they get on drop', async () => {
+    const gantt = await fixture(liveProps, tree);
+    const [a, a1, a2, b, c] = rowSteps(gantt);
+    const left = [a1.style.left, a2.style.left];
+    await dragWithoutDrop(a, DAY_PX, 30);
+    expect(tops(b, a, a1, a2, c)).toEqual(['0px', '30px', '60px', '90px', '120px']);
+    // only the dragged step moves in time
+    expect(a.style.left).toBe(`${4 * DAY_PX + DAY_PX}px`);
+    expect([a1.style.left, a2.style.left]).toEqual(left);
+    expect(a1.classList.contains('branch-moving')).toBe(true);
+    expect(b.classList.contains('branch-moving')).toBe(false);
+  });
+
+  test('dragging a step down one row moves its branch after the row below the branch', async () => {
+    const gantt = await fixture(liveProps, tree);
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    const [a, a1, a2, b, c] = rowSteps(gantt);
+    await drag(...center(a), DAY_PX, 30);
+    await waitForGantt(gantt);
+    await expect.poll(() => moves.length).toBe(1);
+    expectDetail(moves[0], { uid: 'a', newUid: 'b', start: '2020-04-06T00:00:00', end: '2020-04-11T00:00:00' });
+    expect(rowSteps(gantt)).toEqual([b, a, a1, a2, c]);
+    await expect.poll(() => tops(b, a, a1, a2, c)).toEqual(['0px', '30px', '60px', '90px', '120px']);
+    expect(a1.classList.contains('branch-moving')).toBe(false);
+  });
+
+  test('dragging a step down two rows moves its branch to the end', async () => {
+    const gantt = await fixture(liveProps, tree);
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    const [a, a1, a2, b, c] = rowSteps(gantt);
+    await drag(...center(a), 0, 60);
+    await waitForGantt(gantt);
+    await expect.poll(() => moves.length).toBe(1);
+    expectDetail(moves[0], { uid: 'a', newUid: 'c' });
+    expect(rowSteps(gantt)).toEqual([b, c, a, a1, a2]);
+  });
+
+  test('dragging up, rows are shown in the new order and back in the old one when dragged back', async () => {
+    const gantt = await fixture(liveProps, [tree[3], tree[4], tree[0], tree[1], tree[2]]);
+    const [b, c, a, a1, a2] = rowSteps(gantt);
+    const [x, y] = await dragWithoutDrop(a, 0, -60);
+    expect(tops(a, a1, a2, b, c)).toEqual(['0px', '30px', '60px', '90px', '120px']);
+    mouse('mousemove', x, y + 30, { target: a });
+    await frames(1);
+    expect(tops(b, a, a1, a2, c)).toEqual(['0px', '30px', '60px', '90px', '120px']);
+    mouse('mousemove', x, y + 60, { target: a });
+    await frames(1);
+    expect(tops(b, c, a, a1, a2)).toEqual(['0px', '30px', '60px', '90px', '120px']);
+  });
+
+  describe('to the bottom, below another branch', () => {
+    // A > A1 > A2, B, X > X1 > X2
+    const withBottomBranch = [
+      ...tree.slice(0, 4),
+      { attrs: { uid: 'x', start: '2020-04-16T00:00:00', end: '2020-04-18T00:00:00', caption: 'X' } },
+      { attrs: { uid: 'x1', parentuid: 'x', start: '2020-04-16T00:00:00', end: '2020-04-17T00:00:00', caption: 'X1' } },
+      { attrs: { uid: 'x2', parentuid: 'x1', start: '2020-04-17T00:00:00', end: '2020-04-18T00:00:00', caption: 'X2' } },
+    ];
+
+    test.each([
+      ['just enough', 120],
+      ['beyond the last row', 300],
+    ])('dragged %s, the branch becomes the last', async (_, dy) => {
+      const gantt = await fixture(liveProps, withBottomBranch);
+      const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+      const [a, a1, a2, b, x, x1, x2] = rowSteps(gantt);
+      const [px, py] = await dragWithoutDrop(a, 0, dy);
+      expect(tops(b, x, x1, x2, a, a1, a2)).toEqual(['0px', '30px', '60px', '90px', '120px', '150px', '180px']);
+      mouse('mouseup', px, py, { target: a });
+      await waitForGantt(gantt);
+      await expect.poll(() => moves.length).toBe(1);
+      expectDetail(moves[0], { uid: 'a', newUid: 'x2' });
+      expect(rowSteps(gantt)).toEqual([b, x, x1, x2, a, a1, a2]);
+    });
+
+    test('dragged one row less, the branch goes between the bottom branch and the row above it', async () => {
+      const gantt = await fixture(liveProps, withBottomBranch);
+      const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+      const [a, a1, a2, b, x, x1, x2] = rowSteps(gantt);
+      await drag(...center(a), 0, 30);
+      await waitForGantt(gantt);
+      await expect.poll(() => moves.length).toBe(1);
+      expectDetail(moves[0], { uid: 'a', newUid: 'b' });
+      expect(rowSteps(gantt)).toEqual([b, a, a1, a2, x, x1, x2]);
+    });
+
+    test('the bottom branch can be moved to the top and back to the bottom', async () => {
+      const gantt = await fixture(liveProps, withBottomBranch);
+      const [a, a1, a2, b, x, x1, x2] = rowSteps(gantt);
+      await drag(...center(x), 0, -120);
+      await waitForGantt(gantt);
+      await expect.poll(() => rowSteps(gantt)).toEqual([x, x1, x2, a, a1, a2, b]);
+      await drag(...center(x), 0, 200);
+      await waitForGantt(gantt);
+      await expect.poll(() => rowSteps(gantt)).toEqual([a, a1, a2, b, x, x1, x2]);
+    });
+  });
+
+  test('dragging a child step up moves it with its own branch only', async () => {
+    const gantt = await fixture(liveProps, tree);
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    const [a, a1, a2, b, c] = rowSteps(gantt);
+    await drag(...center(a1), 0, -30);
+    await waitForGantt(gantt);
+    await expect.poll(() => moves.length).toBe(1);
+    expectDetail(moves[0], { uid: 'a1', newUid: 'a' });
+    expect(rowSteps(gantt)).toEqual([a1, a2, a, b, c]);
+  });
+
+  test('a branch at the bottom stays in its row when dragged down', async () => {
+    const gantt = await fixture(liveProps, [tree[3], tree[0], tree[1]]);
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    const [b, a, a1] = rowSteps(gantt);
+    await drag(...center(a), 0, 30);
+    await waitForGantt(gantt);
+    await expect.poll(() => moves.length).toBe(1);
+    expectDetail(moves[0], { uid: 'a', newUid: 'a' });
+    expect(rowSteps(gantt)).toEqual([b, a, a1]);
+    expect(tops(b, a, a1)).toEqual(['0px', '30px', '60px']);
+  });
+
+  test('released outside the gantt, the branch returns to its rows', async () => {
+    const gantt = await fixture(liveProps, tree);
+    const [a, a1, a2, b, c] = rowSteps(gantt);
+    const [x, y] = await dragWithoutDrop(a, 0, 30);
+    mouse('mouseup', x, y, { target: document.body });
+    expect(tops(a, a1, a2, b, c)).toEqual(['0px', '30px', '60px', '90px', '120px']);
+    expect(a1.classList.contains('branch-moving')).toBe(false);
+  });
+
+  test('posponedMoveDOMChanges: rows are shown in the new order at once, the DOM is left as is', async () => {
+    const gantt = await fixture(liveProps, tree);
+    gantt.posponedMoveDOMChanges = true;
+    const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+    const [a, a1, a2, b, c] = rowSteps(gantt);
+    const [x, y] = await dragWithoutDrop(a, 0, 30);
+    mouse('mouseup', x, y, { target: a });
+    expect(moves).toHaveLength(1);
+    expectDetail(moves[0], { uid: 'a', newUid: 'b' });
+    expect(tops(b, a, a1, a2, c)).toEqual(['0px', '30px', '60px', '90px', '120px']);
+    await waitForGantt(gantt);
+    expect(uids(rowSteps(gantt))).toEqual(['a', 'a1', 'a2', 'b', 'c']);
+  });
+
+  test('without parentUid only the dragged step moves', async () => {
+    const flat = tree.map(({ attrs: { parentuid: _, ...attrs } }) => ({ attrs }));
+    const gantt = await fixture(liveProps, flat);
+    const [a, a1, a2, b, c] = rowSteps(gantt);
+    await dragWithoutDrop(a, 0, 30);
+    expect(tops(a1, a, a2, b, c)).toEqual(['0px', '30px', '60px', '90px', '120px']);
+  });
+
+  describe('single step', () => {
+    test('while dragged, rows are shown in the order they get on drop', async () => {
+      const gantt = await fixture(liveProps, [tree[0], tree[3], tree[4]]);
+      const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+      const [a, b, c] = rowSteps(gantt);
+      const [x, y] = await dragWithoutDrop(a, 0, 60);
+      expect(tops(b, c, a)).toEqual(['0px', '30px', '60px']);
+      mouse('mousemove', x, y - 30, { target: a });
+      await frames(1);
+      expect(tops(b, a, c)).toEqual(['0px', '30px', '60px']);
+      mouse('mouseup', x, y - 30, { target: a });
+      await waitForGantt(gantt);
+      await expect.poll(() => moves.length).toBe(1);
+      expectDetail(moves[0], { uid: 'a', newUid: 'b' });
+      expect(rowSteps(gantt)).toEqual([b, a, c]);
+    });
+
+    test('dragged up below the first row, it becomes the first', async () => {
+      const gantt = await fixture(liveProps, [tree[0], tree[3], tree[4]]);
+      const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+      const [a, b, c] = rowSteps(gantt);
+      await drag(...center(c), 0, -200);
+      await waitForGantt(gantt);
+      await expect.poll(() => moves.length).toBe(1);
+      expectDetail(moves[0], { uid: 'c', newUid: 'a' });
+      expect(rowSteps(gantt)).toEqual([c, a, b]);
+    });
+
+    test('dragged far below the last row, it becomes the last', async () => {
+      const gantt = await fixture(liveProps, [tree[0], tree[3], tree[4]]);
+      const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+      const [a, b, c] = rowSteps(gantt);
+      await drag(...center(a), 0, 300);
+      await waitForGantt(gantt);
+      await expect.poll(() => moves.length).toBe(1);
+      expectDetail(moves[0], { uid: 'a', newUid: 'c' });
+      expect(rowSteps(gantt)).toEqual([b, c, a]);
+    });
+  });
+
+  describe('new parent', () => {
+    // A > (A1, A2), B, C
+    const siblings = [
+      tree[0],
+      { attrs: { uid: 'a1', parentuid: 'a', start: '2020-04-06T00:00:00', end: '2020-04-08T00:00:00', caption: 'A1' } },
+      { attrs: { uid: 'a2', parentuid: 'a', start: '2020-04-07T00:00:00', end: '2020-04-09T00:00:00', caption: 'A2' } },
+      tree[3],
+      tree[4],
+    ];
+    const indicator = (gantt: GanttElement, id: string) => {
+      const el = gantt.shadowRoot!.getElementById(id)!;
+      return el.style.display === 'none' ? null : [el.style.top, el.style.height];
+    };
+
+    async function dragAndDrop(gantt: GanttElement, step: GanttStepElement, dy: number) {
+      const [x, y] = await dragWithoutDrop(step, 0, dy);
+      mouse('mouseup', x, y, { target: step });
+      await waitForGantt(gantt);
+    }
+
+    test('a step dragged between a parent and its first child becomes the first child', async () => {
+      const gantt = await fixture(liveProps, siblings);
+      const moves = collect<StepEventDetail & { newParentUid: string }>(gantt, 'ganttStepMove');
+      const [a, a1, a2, b] = rowSteps(gantt);
+      await dragWithoutDrop(b, 0, -60);
+      expect(uids(rowSteps(gantt).sort((s1, s2) => parseInt(s1.style.top) - parseInt(s2.style.top))))
+        .toEqual(['a', 'b', 'a1', 'a2', 'c']);
+      expect(b.getAttribute('new-parent')).toBe('child');
+      expect(indicator(gantt, 'new-parent-row')).toEqual(['0px', '30px']);
+      expect(indicator(gantt, 'new-parent-range')).toEqual(['30px', '30px']);
+      const [x, y] = center(b);
+      mouse('mouseup', x, y, { target: b });
+      await waitForGantt(gantt);
+      await expect.poll(() => moves.length).toBe(1);
+      expectDetail(moves[0], { uid: 'b', newUid: 'a1', newParentUid: 'a' });
+      expect(rowSteps(gantt)).toEqual([a, b, a1, a2, rowSteps(gantt)[4]]);
+      expect(b.parentUid).toBe('a');
+      expect(b.hasAttribute('new-parent')).toBe(false);
+      expect(indicator(gantt, 'new-parent-row')).toBeNull();
+      expect(indicator(gantt, 'new-parent-range')).toBeNull();
+    });
+
+    test('a step dragged after the last child of a parent becomes its sibling', async () => {
+      const gantt = await fixture(liveProps, siblings);
+      const moves = collect<StepEventDetail & { newParentUid: string }>(gantt, 'ganttStepMove');
+      const c = rowSteps(gantt)[4];
+      await dragWithoutDrop(c, 0, -30);
+      expect(c.getAttribute('new-parent')).toBe('child');
+      // A's row, and the rows from it to C
+      expect(indicator(gantt, 'new-parent-row')).toEqual(['0px', '30px']);
+      expect(indicator(gantt, 'new-parent-range')).toEqual(['30px', '90px']);
+      const [x, y] = center(c);
+      mouse('mouseup', x, y, { target: c });
+      await expect.poll(() => moves.length).toBe(1);
+      expectDetail(moves[0], { uid: 'c', newUid: 'b', newParentUid: 'a' });
+    });
+
+    test('a child dragged to the bottom becomes a top-level step', async () => {
+      const gantt = await fixture(liveProps, tree);
+      const moves = collect<StepEventDetail & { newParentUid: string | null }>(gantt, 'ganttStepMove');
+      const [a, a1, a2, b, c] = rowSteps(gantt);
+      await dragWithoutDrop(a1, 0, 200);
+      expect(a1.getAttribute('new-parent')).toBe('root');
+      expect(a2.hasAttribute('new-parent')).toBe(false);
+      expect(indicator(gantt, 'new-parent-row')).toBeNull();
+      const [x, y] = center(a1);
+      mouse('mouseup', x, y, { target: a1 });
+      await waitForGantt(gantt);
+      await expect.poll(() => moves.length).toBe(1);
+      expectDetail(moves[0], { uid: 'a1', newUid: 'c', newParentUid: null });
+      expect(rowSteps(gantt)).toEqual([a, b, c, a1, a2]);
+      expect(a1.parentUid).toBeNull();
+      expect(a2.parentUid).toBe('a1');
+    });
+
+    test('reordered among its siblings, a step keeps its parent and shows no indicator', async () => {
+      const gantt = await fixture(liveProps, siblings);
+      const moves = collect<StepEventDetail & { newParentUid: string }>(gantt, 'ganttStepMove');
+      const a2 = rowSteps(gantt)[2];
+      await dragWithoutDrop(a2, 0, -30);
+      expect(a2.hasAttribute('new-parent')).toBe(false);
+      expect(indicator(gantt, 'new-parent-row')).toBeNull();
+      const [x, y] = center(a2);
+      mouse('mouseup', x, y, { target: a2 });
+      await expect.poll(() => moves.length).toBe(1);
+      expectDetail(moves[0], { uid: 'a2', newUid: 'a1', newParentUid: 'a' });
+    });
+
+    test('a step left in its row keeps its parent', async () => {
+      const gantt = await fixture(liveProps, siblings);
+      const moves = collect<StepEventDetail & { newParentUid: string }>(gantt, 'ganttStepMove');
+      await dragAndDrop(gantt, rowSteps(gantt)[2], 5);
+      await expect.poll(() => moves.length).toBe(1);
+      expectDetail(moves[0], { uid: 'a2', newUid: 'a2', newParentUid: 'a' });
+    });
+
+    test('posponedMoveDOMChanges: parentUid is left to the handler', async () => {
+      const gantt = await fixture(liveProps, siblings);
+      gantt.posponedMoveDOMChanges = true;
+      const moves = collect<StepEventDetail & { newParentUid: string }>(gantt, 'ganttStepMove');
+      const b = rowSteps(gantt)[3];
+      await dragAndDrop(gantt, b, -60);
+      expectDetail(moves[0], { uid: 'b', newParentUid: 'a' });
+      expect(b.parentUid).toBeUndefined();
+    });
+
+    test('without liveRowReordering, no parent is decided', async () => {
+      const gantt = await fixture(props, siblings);
+      const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+      const b = rowSteps(gantt)[3];
+      await dragWithoutDrop(b, 0, -60);
+      expect(b.hasAttribute('new-parent')).toBe(false);
+      const [x, y] = center(b);
+      mouse('mouseup', x, y, { target: b });
+      await expect.poll(() => moves.length).toBe(1);
+      expect('newParentUid' in moves[0]).toBe(false);
+    });
+  });
+
+  describe('without liveRowReordering', () => {
+    test('the branch is drawn over the other rows, which stay in place', async () => {
+      const gantt = await fixture(props, tree);
+      const [a, a1, a2, b, c] = rowSteps(gantt);
+      await dragWithoutDrop(a, 0, 30);
+      expect(tops(a, a1, a2, b, c)).toEqual(['30px', '60px', '90px', '90px', '120px']);
+      expect(a1.classList.contains('branch-moving')).toBe(true);
+    });
+
+    test('a single step is drawn over the other rows', async () => {
+      const gantt = await fixture(props, [tree[0], tree[3], tree[4]]);
+      const [a, b, c] = rowSteps(gantt);
+      await dragWithoutDrop(a, 0, 30);
+      expect(tops(a, b, c)).toEqual(['30px', '30px', '60px']);
+    });
+
+    test.each([
+      ['down one row', 30, 'b', ['b', 'a', 'a1', 'a2', 'c']],
+      ['down two rows', 60, 'c', ['b', 'c', 'a', 'a1', 'a2']],
+    ])('dragging a branch %s', async (_, dy, newUid, order) => {
+      const gantt = await fixture(props, tree);
+      const moves = collect<StepEventDetail>(gantt, 'ganttStepMove');
+      await drag(...center(rowSteps(gantt)[0]), 0, dy);
+      await waitForGantt(gantt);
+      await expect.poll(() => moves.length).toBe(1);
+      expectDetail(moves[0], { uid: 'a', newUid });
+      expect(uids(rowSteps(gantt))).toEqual(order);
+    });
+
+    test('released outside the gantt, the branch returns to its rows', async () => {
+      const gantt = await fixture(props, tree);
+      const [a, a1, a2, b, c] = rowSteps(gantt);
+      const [x, y] = await dragWithoutDrop(a, 0, 30);
+      mouse('mouseup', x, y, { target: document.body });
+      expect(tops(a, a1, a2, b, c)).toEqual(['0px', '30px', '60px', '90px', '120px']);
+    });
+  });
+});
+
 describe('resize', () => {
   test('dragging the right edge resizes the end and dispatches ganttStepResize', async () => {
     const gantt = await fixture(props, steps);

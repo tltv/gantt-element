@@ -68,6 +68,7 @@ Attributes and properties:
 | `resizablesteps` | `resizableSteps` | Steps can be resized (default). |
 | `movablestepsbetweenrows` | `movableStepsBetweenRows` | Steps can be moved to another row (default). |
 | `snaptoresolution` | `snapToResolution` | Moved and resized steps snap to the start of the nearest hour, day (midnight), week (`firstDayOfWeek`), month or year, depending on the resolution (default `false`). |
+| `liverowreordering` | `liveRowReordering` | While a step is dragged to another row, the other rows make room for it, showing the order after the drop (default `false`). The step's new parent (see the step's `parentUid`) is decided by the rows around it and shown while dragging, see below. |
 | `snapoffset` | `snapOffset` | Shifts the snapping points by an ISO 8601 duration of wall-clock time, e.g. `PT8H` snaps to 08:00 in the `Day` resolution and `-P1D` to the last day of the month in `Month`. Weeks, days, hours, minutes and seconds are supported. |
 | | `snapFunction` | Custom snapping: `(date, context) => Date` returns the date a moved or resized step edge snaps to. `context`: `{ resolution, zone, firstDayOfWeek, edge, snap }`; `edge` is `'start'` or `'end'`, `snap(date)` is the default snapping. |
 | `alwaysshowhorizontalscrollbar` | `alwaysShowHorizontalScrollbar` | Always show the horizontal scroll bar of the content, e.g. to keep the rows aligned with a grid next to the gantt that shows one. |
@@ -101,7 +102,7 @@ Events (dates are wall times `yyyy-MM-ddTHH:mm:ss` in the gantt's time zone):
 | --- | --- |
 | `ganttStepClick` | `{ uid, start, end, step, event }` for a clicked or tapped step. |
 | `ganttBackgroundClick` | `{ index, date, event }`: row index (`null` below the rows) and date of the clicked point. |
-| `ganttStepMove` | `{ uid, newUid, start, end, step, event }`; `newUid` is the step whose row the step was moved to. |
+| `ganttStepMove` | `{ uid, newUid, newParentUid, start, end, step, event }`; `newUid` is the step whose row the step was moved to. `newParentUid` is the step's new parent (`null` for a top-level step), only with `liveRowReordering`. |
 | `ganttStepResize` | `{ uid, start, end, step, event }`. |
 | `gantt-element-ready` | After the first render. |
 | `gantt-element-layout-change` | `{ timelineHeight, horizontalScrollbarHeight }` after the first layout and when either changes, e.g. with the resolution. Use it to align a panel next to the gantt. |
@@ -114,6 +115,9 @@ CSS custom properties:
 | `--gantt-element-height` | `auto` | Height of the gantt. With a fixed height the content scrolls vertically. |
 | `--grid-line-color` | `#eee` | Color of the background grid lines. |
 | `--gantt-current-time-color` | `#e53935` | Color of the current time line. |
+| `--gantt-new-parent-color` | `rgba(25, 118, 210, 0.22)` | With `liveRowReordering`, highlight of the new parent's row while a step is dragged. |
+| `--gantt-new-parent-range-color` | `rgba(25, 118, 210, 0.07)` | Highlight of the rows from the new parent to the end of the dragged branch. |
+| `--gantt-new-parent-label-color` | `#1976d2` | Background of the label next to the dragged step: `↳` child of the highlighted row, `⇤` top level. |
 
 The default slot takes the steps, one row each.
 
@@ -130,9 +134,11 @@ moved only to another row keeps its dates. Resizing snaps the dragged edge.
 | `caption` | `caption` | Text shown in the step. |
 | `backgroundcolor` | `backgroundColor` | Background color. Default `#fff`. |
 | `uid` | `uid` | Unique id used in event details. Defaults to the row position; sub-steps get `<owner uid>-<position>`. |
+| `parentuid` | `parentUid` | Uid of the parent step in a tree of steps. A step dragged to another row takes its descendants right below it along; they move only vertically. |
 | `stepheight` | `stepHeight` | Height of the step. Default `30px`. |
 | `movable`, `resizable` | `movable`, `resizable` | The step can be moved or resized (default), if the gantt allows it. |
 | `moving`, `resizing` | `moving`, `resizing` | Read only: `true` while the step is being moved or resized, e.g. for styling. |
+| `new-parent` | `newParent` | Read only: while dragged with `liveRowReordering`, `child` when the step gets a new parent, `root` when it becomes a top-level step. |
 
 Read-only properties and methods: `substep` (the step is inside another step),
 `owner` (the step containing a sub-step), `hasSubSteps()` and `getSubSteps()`.

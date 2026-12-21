@@ -1,4 +1,4 @@
-import { html, css, PropertyValues } from 'lit';
+import { html, css, nothing, PropertyValues } from 'lit';
 import { customElement } from 'lit/decorators.js';
 import { GanttElement } from './gantt-element.js';
 import { GanttSubStepsBase } from './gantt-substeps-base.js';
@@ -49,10 +49,30 @@ export class GanttStepElement extends GanttSubStepsBase {
             cursor: move;
         }
 
-        /* A moving step, or a step with a moving sub-step, is shown above the other rows. */
+        /* A moving step with its branch, or a step with a moving sub-step, is shown above the other rows. */
         :host([moving]),
-        :host(.sub-step-moving) {
+        :host(.sub-step-moving),
+        :host(.branch-moving) {
             z-index: 3;
+        }
+
+        /* Dragged step getting a new parent (liveRowReordering): child of the highlighted row, or top level. */
+        .new-parent-label {
+            position: absolute;
+            right: 100%;
+            top: 50%;
+            transform: translateY(-50%);
+            margin-right: 4px;
+            min-width: 20px;
+            padding: 0 4px;
+            box-sizing: border-box;
+            border-radius: 4px;
+            background: var(--gantt-new-parent-label-color, #1976d2);
+            color: #fff;
+            font: bold 14px/20px sans-serif;
+            text-align: center;
+            white-space: nowrap;
+            pointer-events: none;
         }
 
         :host([resizing]) {
@@ -136,6 +156,7 @@ export class GanttStepElement extends GanttSubStepsBase {
 
         return html`
         <div class="step-label" part="step-label">${this.caption}</div>
+        ${this.newParent ? html`<div class="new-parent-label" part="new-parent-label">${this.newParent === 'root' ? '⇤' : '↳'}</div>` : nothing}
         <slot @slotchange=${this.handleSlotchange}></slot>
         <slot name="step-content" @slotchange=${this.handleSlotchange}></slot>
         `;
