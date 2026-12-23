@@ -34,7 +34,7 @@ export type { GanttSnapContext, GanttSnapFunction } from './util/snap.js';
  * @cssprop [--gantt-element-height=auto] - Height of the gantt. With a fixed height the content scrolls vertically.
  * @cssprop [--grid-line-color=#eee] - Color of the background grid lines.
  * @cssprop [--gantt-current-time-color=#e53935] - Color of the current time line (`currentTimeVisible`).
- * @cssprop [--gantt-hierarchy-line-color=#9e9e9e] - Color of the lines from parent steps to their child rows (`hierarchyLinesVisible`).
+ * @cssprop [--gantt-hierarchy-line-color=#9e9e9e] - Color of the lines from parent steps to their child rows (`hierarchyLinesVisible`), and of the dots where the lines enter steps hidden.
  * @cssprop [--gantt-hierarchy-line-width=1px] - Width of those lines.
  */
 @customElement('gantt-element')
@@ -198,18 +198,29 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
 
       /*
        * Lines from parent steps to their child rows (hierarchyLinesVisible),
-       * behind the steps. Shifted right so that the lines start inside the
-       * parent's bar and end under the child's.
+       * behind the steps, and dots where hidden lines enter the child steps,
+       * over the steps (and under moving ones). Shifted right so that the
+       * lines start inside the parent's bar and end under the child's.
        */
-      #hierarchy-lines {
+      #hierarchy-lines,
+      #hierarchy-dots {
         position: absolute;
         top: 0;
         left: 0;
         width: 100%;
         overflow: visible;
-        transform: translateX(8px);
         z-index: 0;
         pointer-events: none;
+      }
+      #hierarchy-dots {
+        z-index: 1;
+      }
+      #hierarchy-dots path {
+        fill: none;
+        stroke: var(--gantt-hierarchy-line-color);
+        stroke-width: 5px;
+        stroke-linecap: round;
+        vector-effect: non-scaling-stroke;
       }
       #hierarchy-lines path {
         fill: none;
@@ -271,6 +282,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
           <svg id="hierarchy-lines" preserveAspectRatio="none" style="display: none;"><path></path></svg>
           <div id="moving-branch" style="display: none;"></div>
           <slot @slotchange=${this.handleSlotchange}></slot>
+          <svg id="hierarchy-dots" preserveAspectRatio="none" style="display: none;"><path></path></svg>
           <div id="current-time" style="display: none;"></div>
         </div>
       </div>

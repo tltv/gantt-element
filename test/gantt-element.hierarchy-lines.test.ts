@@ -25,6 +25,10 @@ const path = (gantt: GanttElement) => svg(gantt).querySelector('path')!;
 const segments = (gantt: GanttElement) => (path(gantt).getAttribute('d') ?? '').match(/M[^M]+/g)?.sort() ?? [];
 /** X of the step's start in the path: percents of the content width. */
 const x = (step: GanttStepElement) => Math.round(parseFloat(step.stepLeft) * 1000) / 1000;
+/** Dots where hidden lines enter child steps, sorted. */
+const dots = (gantt: GanttElement) => shadow(gantt, 'hierarchy-dots').querySelector('path')!.getAttribute('d')?.match(/M[^M]+/g)?.sort() ?? [];
+/** Dot where the line down from the parent enters the child's bar, at its top. */
+const dot = (parent: GanttStepElement, top: number) => `M${x(parent)} ${top}h0`;
 const rail = (parent: GanttStepElement, top: number, bottom: number) => `M${x(parent)} ${top}V${bottom}`;
 const tick = (parent: GanttStepElement, child: GanttStepElement, y: number) => `M${x(parent)} ${y}H${x(child)}`;
 
@@ -96,11 +100,103 @@ describe('hierarchy lines', () => {
     expect(segments(gantt)).toEqual([rail(a, 30, 105), tick(a, a1, 45), tick(a, a2, 75), tick(a, b, 105)].sort());
   });
 
+  describe('overlapping vertical lines', () => {
+    const step = (uid: string, parentuid: string, start: string, end: string) => ({
+      attrs: { uid, ...(parentuid ? { parentuid } : {}), start: `2020-04-${start}T00:00:00`, end: `2020-04-${end}T00:00:00`, caption: uid },
+    });
+    const round = (v: number) => Math.round(v * 1000) / 1000;
+
+    test('of a child starting with its parent is moved next to the parent\'s line', async () => {
+      const gantt = await fixture(props, [
+        step('a', '', '05', '10'),
+        step('a1', 'a', '05', '08'), // starts with A, has a child
+        step('a1a', 'a1', '06', '08'),
+        step('a2', 'a', '06', '08'), // A's line goes on past A1's
+      ]);
+      const [a, a1, a1a, a2] = rowSteps(gantt);
+      // 4px right of A's line
+      const moved = round(x(a) + 4 * 100 / content(gantt).getBoundingClientRect().width);
+      expect(segments(gantt)).toEqual([
+        rail(a, 30, 105), tick(a, a2, 105),
+        `M${moved} 60V75`, `M${moved} 75H${x(a1a)}`,
+      ].sort());
+      expect(x(a1)).toBe(x(a));
+    });
+
+    test('are not moved when they don\'t share rows', async () => {
+      const gantt = await fixture(props, [
+        step('a', '', '05', '10'),
+        step('a1', 'a', '05', '08'), // the last child: A's line ends at it
+        step('a1a', 'a1', '06', '08'),
+      ]);
+      const [a, a1, a1a] = rowSteps(gantt);
+      expect(segments(gantt)).toEqual([rail(a, 30, 45), rail(a1, 60, 75), tick(a1, a1a, 75)].sort());
+    });
+  });
+
+  describe('dots', () => {
+    const step = (uid: string, parentuid: string, start: string, end: string, style = '') => ({
+      attrs: { uid, ...(parentuid ? { parentuid } : {}), start: `2020-04-${start}T00:00:00`, end: `2020-04-${end}T00:00:00`, caption: uid },
+      style,
+    });
+
+    test('are not drawn where the lines are seen', async () => {
+      const gantt = await fixture(props, tree);
+      expect(dots(gantt)).toEqual([]);
+    });
+
+    test('mark where a line enters a child right below a step covering it', async () => {
+      // the line down from A is 8px inside A, at Apr 5 + 8px
+      const gantt = await fixture(props, [
+        step('a', '', '05', '10'),
+        step('a1', 'a', '05', '08'), // below its parent
+        step('a2', 'a', '04', '07'), // below a sibling, starts before the parent
+        step('a3', 'a', '06', '08'), // starts after the line: the line goes to its start
+        step('a4', 'a', '01', '06'), // below a step not covering the line
+      ]);
+      const [a] = rowSteps(gantt);
+      expect(dots(gantt)).toEqual([dot(a, 30), dot(a, 60)].sort());
+      const svg = shadow(gantt, 'hierarchy-dots');
+      expect(svg.style.display).toBe('');
+      // over the steps
+      expect(getComputedStyle(svg).zIndex).toBe('1');
+      expect(svg.previousElementSibling!.localName).toBe('slot');
+      expect(getComputedStyle(svg).pointerEvents).toBe('none');
+    });
+
+    test('are not drawn when the line is seen between the bars', async () => {
+      const margin = 'margin: 3px 0';
+      const gantt = await fixture(props, [step('a', '', '05', '10', margin), step('a1', 'a', '05', '08', margin)]);
+      const [a] = rowSteps(gantt);
+      // from A's bottom (3 + 30) to the middle of A1's row (36 + 18)
+      expect(segments(gantt)).toEqual([rail(a, 33, 54)]);
+      expect(dots(gantt)).toEqual([]);
+    });
+
+    test('of the dragged branch are hidden while dragging', async () => {
+      const gantt = await fixture({ ...props, liveRowReordering: true }, [
+        step('a', '', '05', '10'), step('a1', 'a', '05', '08'), step('b', '', '12', '15'), step('b1', 'b', '12', '14'),
+      ]);
+      const [a, , b] = rowSteps(gantt);
+      expect(dots(gantt)).toEqual([dot(a, 30), dot(b, 90)].sort());
+      const [cx, cy] = center(a);
+      mouse('mousedown', cx, cy, { target: a });
+      await frames(3);
+      mouse('mousemove', cx + DAY_PX, cy, { target: a });
+      await frames(2);
+      expect(dots(gantt)).toEqual([dot(b, 90)]);
+      mouse('mouseup', cx + DAY_PX, cy, { target: a });
+      await frames(3);
+      expect(dots(gantt)).toEqual([dot(a, 30), dot(b, 90)].sort());
+    });
+  });
+
   test('are hidden when turned off', async () => {
     const gantt = await fixture(props, tree);
     gantt.hierarchyLinesVisible = false;
     await gantt.updateComplete;
     expect(svg(gantt).style.display).toBe('none');
+    expect(shadow(gantt, 'hierarchy-dots').style.display).toBe('none');
   });
 
   test('of the dragged branch are hidden while dragging and drawn again after the drop', async () => {
