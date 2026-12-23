@@ -58,6 +58,11 @@
         --gantt-element-height: 100%;
       }
 
+      /* Hide the steps' content (e.g. the progress bars) until the gantt is defined. */
+      gantt-element:not(:defined) {
+        visibility: hidden;
+      }
+
       #progress-element {
         width: 63%;
         height: 20%;
@@ -88,6 +93,7 @@
         Fast Touch Mode:<input id="ganttfasttouchmode" type="checkbox" onchange="onFastTouchModeChange()" value="false" title="Fast Touch Mode makes touch move events more responsive but in expense of scrolling working anywhere over the content area."></input>
         Current Time:<input id="ganttcurrenttime" type="checkbox" onchange="onCurrentTimeChange()" title="Highlight current day in the timeline and show current time as a vertical line. Moves the range around today if needed."></input>
         Snap:<input id="ganttsnap" type="checkbox" onchange="onSnapChange()" title="Moved and resized steps snap to the start of the nearest hour, day, week, month or year, depending on the resolution."></input>
+        Hierarchy lines:<input id="gantthierarchylines" type="checkbox" checked onchange="onHierarchyLinesChange()" title="Lines from parent steps to their child rows."></input>
         Live row reordering:<input id="ganttlivereorder" type="checkbox" checked onchange="onLiveRowReorderingChange()" title="While a step is dragged to another row, the other rows make room for it, showing the order after the drop."></input>
       </div>
       <div class="wrapper-for-gantt">
@@ -97,7 +103,7 @@
             <div id="left-content"></div>
           </div>
         </div>
-        <gantt-element id="gantt" resolution="Day" liverowreordering start="2020-04-01" end="2020-06-05">
+        <gantt-element id="gantt" resolution="Day" liverowreordering hierarchylinesvisible start="2020-04-01" end="2020-06-05">
           <gantt-step-element caption="Step A" start="2020-04-07T00:00:00" end="2020-04-11T00:00:00">
             <span id="progress-element"></span>
           </gantt-step-element>
@@ -223,6 +229,10 @@
 
       function onLiveRowReorderingChange() {
         document.getElementById("gantt").liveRowReordering = document.getElementById("ganttlivereorder").checked;
+      }
+
+      function onHierarchyLinesChange() {
+        document.getElementById("gantt").hierarchyLinesVisible = document.getElementById("gantthierarchylines").checked;
       }
 
       function onSnapChange() {

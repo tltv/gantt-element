@@ -98,6 +98,8 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   private liveRowOrder: Array<GanttStepElement> = null;
   /* With liveRowReordering, uid of the parent the step gets on drop, null for a top-level step. */
   private liveNewParentUid: string = null;
+  /* True after the captured step has been moved or resized: its hierarchy lines (and its branch's) are hidden until the drop. */
+  private draggedSinceCapture: boolean = false;
   /* Dates of the step being moved or resized with snapToResolution, null without snapping. */
   private snappedStart: Date;
   private snappedEnd: Date;
@@ -367,6 +369,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     const deltay: number = GanttUtil.getPageY(event, this._container) - this.capturePoint[1];
 
     if (this._eventTargetStep.resizing) {
+      this.hideHierarchyLinesWhileDragging();
       if (this.resizingFromLeft) {
         this.updateStepResizingLeft(this._eventTargetStep, deltax);
       } else {
@@ -376,6 +379,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       return true;
 
     } else if (this._eventTargetStep.moving) {
+      this.hideHierarchyLinesWhileDragging();
       if(this.movableSteps) {
         this.moveStepHorizontally(this._eventTargetStep, deltax);
         this.updateMoveElementFor(this._eventTargetStep);
@@ -565,7 +569,26 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     return branch;
   }
 
+  private hideHierarchyLinesWhileDragging() {
+    if (!this.draggedSinceCapture) {
+      this.draggedSinceCapture = true;
+      this._requestHierarchyLinesUpdate();
+    }
+  }
+
+  protected getRowsHiddenFromHierarchyLines(): Set<GanttStepElement> {
+    const step: GanttStepElement = this._eventTargetStep;
+    if (!this.draggedSinceCapture || !step || step.substep) {
+      return super.getRowsHiddenFromHierarchyLines();
+    }
+    return new Set([step, ...this.movingBranch]);
+  }
+
   private clearEventCapturePoint() {
+    if (this.draggedSinceCapture) {
+      this.draggedSinceCapture = false;
+      this._requestHierarchyLinesUpdate();
+    }
     this.clearMovingBranch();
     if (this._eventTargetStep) {
       if (this._eventTargetStep.moving) this._eventTargetStep.moving = false;

@@ -34,6 +34,8 @@ export type { GanttSnapContext, GanttSnapFunction } from './util/snap.js';
  * @cssprop [--gantt-element-height=auto] - Height of the gantt. With a fixed height the content scrolls vertically.
  * @cssprop [--grid-line-color=#eee] - Color of the background grid lines.
  * @cssprop [--gantt-current-time-color=#e53935] - Color of the current time line (`currentTimeVisible`).
+ * @cssprop [--gantt-hierarchy-line-color=#9e9e9e] - Color of the lines from parent steps to their child rows (`hierarchyLinesVisible`).
+ * @cssprop [--gantt-hierarchy-line-width=1px] - Width of those lines.
  */
 @customElement('gantt-element')
 export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
@@ -131,6 +133,8 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
         --gantt-sibling-color: rgba(255, 160, 0, 0.18);
         --gantt-moving-branch-color: #1976d2;
         --gantt-moving-branch-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        --gantt-hierarchy-line-color: #9e9e9e;
+        --gantt-hierarchy-line-width: 1px;
 
         width: var(--gantt-element-width);
         height: var(--gantt-element-height);
@@ -192,6 +196,29 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
         background: var(--gantt-sibling-color);
       }
 
+      /*
+       * Lines from parent steps to their child rows (hierarchyLinesVisible),
+       * behind the steps. Shifted right so that the lines start inside the
+       * parent's bar and end under the child's.
+       */
+      #hierarchy-lines {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        overflow: visible;
+        transform: translateX(8px);
+        z-index: 0;
+        pointer-events: none;
+      }
+      #hierarchy-lines path {
+        fill: none;
+        stroke: var(--gantt-hierarchy-line-color);
+        stroke-width: var(--gantt-hierarchy-line-width);
+        vector-effect: non-scaling-stroke;
+        shape-rendering: crispEdges;
+      }
+
       /* Outline of a dragged step with its child rows, over the other rows' steps, under the branch's. */
       #moving-branch {
         position: absolute;
@@ -241,6 +268,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
           <div id="new-parent-row" class="new-parent" style="display: none;"></div>
           <div id="new-parent-range" class="new-parent" style="display: none;"></div>
           <div id="sibling-rows"></div>
+          <svg id="hierarchy-lines" preserveAspectRatio="none" style="display: none;"><path></path></svg>
           <div id="moving-branch" style="display: none;"></div>
           <slot @slotchange=${this.handleSlotchange}></slot>
           <div id="current-time" style="display: none;"></div>
