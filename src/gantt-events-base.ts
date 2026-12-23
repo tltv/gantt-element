@@ -121,6 +121,11 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   private newParentRowElement: HTMLDivElement;
   @query('#new-parent-range')
   private newParentRangeElement: HTMLDivElement;
+  @query('#sibling-rows')
+  private siblingRowsElement: HTMLDivElement;
+  // outline of the dragged branch
+  @query('#moving-branch')
+  private movingBranchElement: HTMLDivElement;
 
   /** True when a move/resize has changed the pointer position since touchstart/mousedown. */
   private hasMovedSinceCapture(): boolean {
@@ -517,6 +522,22 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     this.liveRowOrder = null;
     this.liveNewParentUid = null;
     this.hideNewParentIndicator();
+    if (this.movingBranchElement) {
+      this.movingBranchElement.style.display = 'none';
+    }
+  }
+
+  /* Outlines the rows of the dragged step and its descendants, when it has any. */
+  private showMovingBranchOutline(step: GanttStepElement) {
+    if (this.movingBranch.length === 0) {
+      return;
+    }
+    const lastMoved: GanttStepElement = this.movingBranch[this.movingBranch.length - 1];
+    const top: number = parseInt(step.style.top, 10) || 0;
+    const bottom: number = (parseInt(lastMoved.style.top, 10) || 0) + getElementHeightWithMargin(lastMoved);
+    this.movingBranchElement.style.removeProperty('display');
+    this.movingBranchElement.style.top = top + 'px';
+    this.movingBranchElement.style.height = (bottom - top) + 'px';
   }
 
   /*
@@ -907,8 +928,14 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     }
     if (this.liveRowReordering) {
       this.updateLiveRowOrder(step, deltay);
-      return;
+    } else {
+      this.updateBranchYPosition(step, deltay);
     }
+    this.showMovingBranchOutline(step);
+  }
+
+  /* Without liveRowReordering, moves the step with its branch a row up or down when dragged past its edge. */
+  private updateBranchYPosition(step: GanttStepElement, deltay: number) {
     const stepHeight: number = getElementHeightWithMargin(step);
     const stepTop: number = parseInt(step.style.top, 10) || 0;
     const maxStepEdgeDeltaUp: number = stepTop - this._getRelativeCapturePointY();
@@ -990,11 +1017,14 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   /*
    * When the dragged step would get a new parent, highlights the parent's row
    * and the rows from it to the end of the dragged branch, and labels the step
-   * (newParent): "child", or "root" for a top-level step.
+   * (newParent): "child", or "root" for a top-level step. The rows of the
+   * step's siblings under its new or current parent are highlighted too,
+   * except among the top-level steps.
    */
   private showNewParentIndicator(step: GanttStepElement, order: Array<GanttStepElement>) {
+    this.showSiblingRows(step, order);
     if (this.liveNewParentUid === (step.parentUid || null)) {
-      this.hideNewParentIndicator();
+      this.hideNewParentRows();
       return;
     }
     step.newParent = this.liveNewParentUid ? 'child' : 'root';
@@ -1016,7 +1046,35 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     this.newParentRangeElement.style.height = Math.max(0, rangeBottom - parentBottom) + 'px';
   }
 
+  /* Highlights the rows of the other children of the dragged step's parent after the drop. */
+  private showSiblingRows(step: GanttStepElement, order: Array<GanttStepElement>) {
+    const parentUid: string = this.liveNewParentUid;
+    const moved: Array<GanttStepElement> = [step, ...this.movingBranch];
+    const siblings: Array<GanttStepElement> = parentUid
+      ? order.filter(row => row.parentUid === parentUid && !moved.includes(row))
+      : [];
+    const container: HTMLDivElement = this.siblingRowsElement;
+    while (container.children.length > siblings.length) {
+      container.lastElementChild.remove();
+    }
+    siblings.forEach((sibling, i) => {
+      let el = container.children[i] as HTMLDivElement;
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'new-parent sibling-row';
+        container.appendChild(el);
+      }
+      el.style.top = (parseInt(sibling.style.top, 10) || 0) + 'px';
+      el.style.height = getElementHeightWithMargin(sibling) + 'px';
+    });
+  }
+
   private hideNewParentIndicator() {
+    this.hideNewParentRows();
+    this.siblingRowsElement?.replaceChildren();
+  }
+
+  private hideNewParentRows() {
     this.getSteps().forEach(row => {
       if (row.newParent) {
         row.newParent = undefined;

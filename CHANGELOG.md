@@ -13,6 +13,8 @@ project follows [Semantic Versioning](https://semver.org/).
 - `liveRowReordering` option: while a step is dragged to another row, the
   other rows make room for it, and a new parent of the step is highlighted.
 - `newParentUid` in `ganttStepMove` details with `liveRowReordering`.
+- Sibling rows of a dragged child step are highlighted with `liveRowReordering`.
+- A dragged step with child rows is outlined together with them.
 
 ## [1.1.4] - 2026-12-18
 

@@ -117,6 +117,8 @@ CSS custom properties:
 | `--gantt-current-time-color` | `#e53935` | Color of the current time line. |
 | `--gantt-new-parent-color` | `rgba(25, 118, 210, 0.22)` | With `liveRowReordering`, highlight of the new parent's row while a step is dragged. |
 | `--gantt-new-parent-range-color` | `rgba(25, 118, 210, 0.07)` | Highlight of the rows from the new parent to the end of the dragged branch. |
+| `--gantt-sibling-color` | `rgba(255, 160, 0, 0.18)` | With `liveRowReordering`, highlight of the rows of the dragged step's siblings under its new or current parent (not for top-level steps). |
+| `--gantt-moving-branch-color` | `#1976d2` | Outline of a dragged step's branch: the step and its child rows (see the step's `parentUid`). |
 | `--gantt-new-parent-label-color` | `#1976d2` | Background of the label next to the dragged step: `↳` child of the highlighted row, `⇤` top level. |
 
 The default slot takes the steps, one row each.
