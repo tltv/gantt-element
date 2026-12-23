@@ -68,7 +68,7 @@ export class GanttStepElement extends GanttSubStepsBase {
             box-sizing: border-box;
             border-radius: 4px;
             background: var(--gantt-new-parent-label-color, #1976d2);
-            color: #fff;
+            color: var(--gantt-new-parent-label-symbol-color, #fff);
             font: bold 14px/20px sans-serif;
             text-align: center;
             white-space: nowrap;

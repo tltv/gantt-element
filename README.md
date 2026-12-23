@@ -119,7 +119,9 @@ CSS custom properties:
 | `--gantt-new-parent-range-color` | `rgba(25, 118, 210, 0.07)` | Highlight of the rows from the new parent to the end of the dragged branch. |
 | `--gantt-sibling-color` | `rgba(255, 160, 0, 0.18)` | With `liveRowReordering`, highlight of the rows of the dragged step's siblings under its new or current parent (not for top-level steps). |
 | `--gantt-moving-branch-color` | `#1976d2` | Outline of a dragged step's branch: the step and its child rows (see the step's `parentUid`). |
+| `--gantt-moving-branch-shadow` | `0 2px 8px rgba(0, 0, 0, 0.2)` | Shadow of the dragged branch's outline, `none` for no shadow. |
 | `--gantt-new-parent-label-color` | `#1976d2` | Background of the label next to the dragged step: `↳` child of the highlighted row, `⇤` top level. |
+| `--gantt-new-parent-label-symbol-color` | `#fff` | Color of the symbol in that label. |
 
 The default slot takes the steps, one row each.
 

@@ -130,6 +130,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
         --gantt-new-parent-range-color: rgba(25, 118, 210, 0.07);
         --gantt-sibling-color: rgba(255, 160, 0, 0.18);
         --gantt-moving-branch-color: #1976d2;
+        --gantt-moving-branch-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 
         width: var(--gantt-element-width);
         height: var(--gantt-element-height);
@@ -199,7 +200,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
         box-sizing: border-box;
         border: 2px solid var(--gantt-moving-branch-color);
         border-radius: 4px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        box-shadow: var(--gantt-moving-branch-shadow);
         z-index: 2;
         pointer-events: none;
       }
