@@ -343,7 +343,9 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
      * A child over the vertical line hides the line's end. The line is seen
      * entering it from above, unless the bar above covers the line too and
      * there's no space between them: then a dot is drawn at the point the line
-     * enters the child. Dots are zero length lines with round caps, as circles
+     * enters the child. A dot is drawn there also when the line goes on below
+     * the child, as it would look like passing behind it, as it does behind
+     * steps that are not children. Dots are zero length lines with round caps, as circles
      * would be scaled with the x axis.
      *
      * Vertical lines in the same column look like one line when they run past
@@ -495,8 +497,11 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
                 }
                 const above: number = previous.get(i);
                 // right below the bar above: a dragged step may be anywhere
-                if (above !== undefined && covers(rows[i], x + inset) && covers(rows[above], x + inset)
-                    && Math.abs(barTops(i) - barBottoms(above)) < GanttStepsBase.HIERARCHY_LINE_MIN_VISIBLE) {
+                const hiddenAbove: boolean = above !== undefined && covers(rows[above], x + inset)
+                    && Math.abs(barTops(i) - barBottoms(above)) < GanttStepsBase.HIERARCHY_LINE_MIN_VISIBLE;
+                // the line goes on below the child: it would look like passing behind it
+                const passesThrough: boolean = parent.top < barTops(i) && barBottoms(i) < parent.bottom;
+                if (covers(rows[i], x + inset) && (hiddenAbove || passesThrough)) {
                     if (i === draggedStep) {
                         draggedStepDots[color] += `M${x} ${barTops(i)}h0`;
                     } else {
