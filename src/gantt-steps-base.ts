@@ -56,6 +56,8 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
     private static readonly HIERARCHY_LINE_SPACING = 4;
     /* Two vertical lines in the same column are told apart only with at least this many pixels of a visible gap between them. */
     private static readonly HIERARCHY_LINE_MIN_GAP = 8;
+    /* Colors of the lines, one path each: the line color and the colors of the lines moved next to other lines. */
+    private static readonly HIERARCHY_LINE_COLORS = 5;
 
     protected updated(changedProperties: PropertyValues) {
         super.updated(changedProperties);
@@ -319,7 +321,7 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
             svg.setAttribute('viewBox', `0 0 100 ${height || 1}`);
             svg.style.height = height + 'px';
             svg.style.transform = `translateX(${GanttStepsBase.HIERARCHY_LINE_INSET}px)`;
-            // a path in the line color, and one in the alternate color
+            // a path for each color
             paths.forEach((d, color) => svg.children[color].setAttribute('d', d));
             svg.style.removeProperty('display');
         });
@@ -400,10 +402,11 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
                 open.push(node);
             }
         });
-        // in the line color and the alternate color
-        const lines: Array<string> = ['', ''];
-        const dots: Array<string> = ['', ''];
-        const draggedStepDots: Array<string> = ['', ''];
+        // a path for each color
+        const colors = () => new Array<string>(GanttStepsBase.HIERARCHY_LINE_COLORS).fill('');
+        const lines: Array<string> = colors();
+        const dots: Array<string> = colors();
+        const draggedStepDots: Array<string> = colors();
         /*
          * Whether the bars between the given y coordinates hide a vertical line
          * at x, except for less than the minimum gap. The rows are walked up
@@ -438,8 +441,8 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
         };
         /*
          * From the top: a line that would look like the same line as one above
-         * it is moved next to it, on the right. The lines moved an odd number of
-         * times are drawn in the alternate color, so that the next columns differ.
+         * it is moved next to it, on the right. Each move takes the next color, so
+         * that the next columns differ; after the last color the first one again.
          */
         const placed: Array<Parent> = [];
         parents.filter(parent => parent.children.length > 0).forEach(parent => {
@@ -456,7 +459,7 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
             }
             placed.push(parent);
             const x: number = parent.x;
-            const color: number = parent.moves % 2;
+            const color: number = parent.moves % GanttStepsBase.HIERARCHY_LINE_COLORS;
             if (parent.bottom > parent.top) {
                 lines[color] += `M${x} ${parent.top}V${parent.bottom}`;
             }

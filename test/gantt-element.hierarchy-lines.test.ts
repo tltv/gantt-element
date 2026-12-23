@@ -24,8 +24,11 @@ const svg = (gantt: GanttElement) => shadow(gantt, 'hierarchy-lines');
 const layer = (gantt: GanttElement, id: string, selector = 'path') => [...shadow(gantt, id).querySelectorAll(selector)]
   .flatMap(path => path.getAttribute('d')?.match(/M[^M]+/g) ?? []).sort();
 const segments = (gantt: GanttElement) => layer(gantt, 'hierarchy-lines');
-/** Segments in the alternate color. */
-const alternate = (gantt: GanttElement) => [...layer(gantt, 'hierarchy-lines', 'path.alternate'), ...layer(gantt, 'hierarchy-dots', 'path.alternate')].sort();
+/** Lines and dots in the given color, 1 to 5. */
+const colored = (gantt: GanttElement, color: number) => {
+  const selector = color === 1 ? 'path:not([class])' : `path.color-${color}`;
+  return [...layer(gantt, 'hierarchy-lines', selector), ...layer(gantt, 'hierarchy-dots', selector)].sort();
+};
 /** X of the step's start in the path: percents of the content width. */
 const x = (step: GanttStepElement) => Math.round(parseFloat(step.stepLeft) * 1000) / 1000;
 /** Dots where hidden lines enter child steps, sorted. */
@@ -172,14 +175,15 @@ describe('hierarchy lines', () => {
         `M${s3Line} 120V165`, `M${s3Line} 135H${x(n)}`, `M${s3Line} 165H${x(n)}`,
         `M${c2Line} 180V195`, `M${c2Line} 195H${x(n)}`,
       ].sort());
-      // moved once: in the alternate color; moved twice: in the line color again, next to it
-      expect(alternate(gantt)).toEqual([
+      // each move takes the next color
+      expect(colored(gantt, 2)).toEqual([
         `M${s3Line} 120V165`, `M${s3Line} 135H${x(n)}`, `M${s3Line} 165H${x(n)}`,
         // S3's line enters C1 right below S3, and C2 right below C1
         `M${s3Line} 120h0`, `M${s3Line} 150h0`,
       ].sort());
-      expect(getComputedStyle(shadow(gantt, 'hierarchy-lines').querySelector('path.alternate')!).stroke)
-        .not.toBe(getComputedStyle(shadow(gantt, 'hierarchy-lines').querySelector('path')!).stroke);
+      expect(colored(gantt, 3)).toEqual([`M${c2Line} 180V195`, `M${c2Line} 195H${x(n)}`, `M${c2Line} 180h0`].sort());
+      const strokes = [...shadow(gantt, 'hierarchy-lines').querySelectorAll('path')].map(path => getComputedStyle(path).stroke);
+      expect(new Set(strokes).size).toBe(5);
     });
 
     test('of sibling branches starting together are moved apart', async () => {
@@ -197,7 +201,20 @@ describe('hierarchy lines', () => {
     test('are drawn in the line color when not moved', async () => {
       const gantt = await fixture(props, tree);
       expect(segments(gantt)).not.toEqual([]);
-      expect(alternate(gantt)).toEqual([]);
+      expect(colored(gantt, 1).length).toBe(segments(gantt).length + dots(gantt).length);
+    });
+
+    test('take the first color again after the fifth', async () => {
+      // A0 > A1 > ... > A6, each line running on to a later child (Z5 ... Z1) past the lines below it
+      const chain = [step('a0', '', '05', '10'), ...[1, 2, 3, 4, 5, 6].map(n => step(`a${n}`, `a${n - 1}`, '05', '10'))];
+      const later = [5, 4, 3, 2, 1].map(n => step(`z${n}`, `a${n - 1}`, '05', '10'));
+      const gantt = await fixture(props, [...chain, ...later]);
+      const [a0] = rowSteps(gantt);
+      const lines = (color: number) => layer(gantt, 'hierarchy-lines', color === 1 ? 'path:not([class])' : `path.color-${color}`);
+      // A4, moved 4 times: the fifth color, from its bar to Z5
+      expect(lines(5)).toContain(`M${next(gantt, x(a0), 4)} 150V225`);
+      // A5, moved 5 times: the first color again, from its bar to A6
+      expect(lines(1)).toContain(`M${next(gantt, x(a0), 5)} 180V195`);
     });
 
     test('keep their spacing in pixels when the gantt is resized', async () => {
