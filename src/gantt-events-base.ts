@@ -14,6 +14,7 @@ export interface GanttEventsInterface {
   resizableSteps: boolean;
   movableStepsBetweenRows: boolean;
   snapToResolution: boolean;
+  liveRowReordering: boolean;
   snapOffset: string;
   snapFunction: GanttSnapFunction;
   readonly touching: boolean;
@@ -36,6 +37,16 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
    * month or year, depending on the resolution.
    */
   @property({ reflect: true, converter: presentUnlessFalse }) snapToResolution: boolean = false;
+  /**
+   * While a step is dragged to another row, the other rows move to make room
+   * for it, showing the order after the drop. Otherwise the step is drawn over
+   * the other rows. Child rows (see the step's `parentUid`) move with the step either way.
+   *
+   * The gantt also decides the step's new parent by the rows around it after
+   * the drop, shows it while dragging when it changes, and sends it as
+   * `newParentUid` in `ganttStepMove`.
+   */
+  @property({ reflect: true, converter: presentUnlessFalse }) liveRowReordering: boolean = false;
   /**
    * Shifts the snapping points (`snapToResolution`) from the slot starts by an
    * ISO 8601 duration of wall-clock time, e.g. `PT8H` snaps to 08:00 in the
@@ -80,6 +91,13 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   private capturePointTopRelativeToContentPx: number;
   private capturePointWidthPx: number;
   private resizingFromLeft: boolean;
+  /* Descendant rows (see parentUid) dragged up and down with the moving step, and their tops relative to it. */
+  private movingBranch: Array<GanttStepElement> = [];
+  private movingBranchOffsets: Array<number> = [];
+  /* With liveRowReordering, rows in the order shown while dragging, the order after a drop; null until dragged vertically. */
+  private liveRowOrder: Array<GanttStepElement> = null;
+  /* With liveRowReordering, uid of the parent the step gets on drop, null for a top-level step. */
+  private liveNewParentUid: string = null;
   /* Dates of the step being moved or resized with snapToResolution, null without snapping. */
   private snappedStart: Date;
   private snappedEnd: Date;
@@ -98,6 +116,16 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   // additional element that appears when moving or resizing
   @query('#mv-el')
   private moveElement: HTMLDivElement;
+  // highlights of the new parent while a step is dragged with liveRowReordering
+  @query('#new-parent-row')
+  private newParentRowElement: HTMLDivElement;
+  @query('#new-parent-range')
+  private newParentRangeElement: HTMLDivElement;
+  @query('#sibling-rows')
+  private siblingRowsElement: HTMLDivElement;
+  // outline of the dragged branch
+  @query('#moving-branch')
+  private movingBranchElement: HTMLDivElement;
 
   /** True when a move/resize has changed the pointer position since touchstart/mousedown. */
   private hasMovedSinceCapture(): boolean {
@@ -426,7 +454,10 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   }
 
   private resetBarYPosition(step: GanttStepElement) {
-    if(!step.substep) {
+    if (!step.substep && (this.movingBranch.length > 0 || this.liveRowOrder)) {
+      // other rows were moved too: lay out all rows again
+      this.updateStepsYPosition(this.getRowSteps());
+    } else if(!step.substep) {
       step.style.top = this.calculateNewStepYPosition(step) + "px";
     } else {
       // capturePointTopPx may be wrong sometimes, don't know why. TODO check this.getOffsetTop(step) for substeps.
@@ -447,6 +478,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   }
 
   private setEventCapturePoint(event: Event, step: GanttStepElement) {
+    this.clearMovingBranch();
     this._eventTargetStep = step;
     this.capturePoint = GanttUtil.getPointForEvent(event, this._container);
     this.movePoint = null;
@@ -468,10 +500,73 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       this.resizingFromLeft = this.isResizingLeft(step);
     } else {
       step.moving = (this.movableSteps || this.movableStepsBetweenRows) && step.movable;
+      if (step.moving && this.movableStepsBetweenRows && !step.substep) {
+        this.captureMovingBranch(step);
+      }
     }
   }
 
+  /* Descendant rows of the step are dragged up and down with it, not in time. */
+  private captureMovingBranch(step: GanttStepElement) {
+    this.movingBranch = this.getDescendantRows(step);
+    this.liveNewParentUid = step.parentUid || null;
+    const stepTop: number = parseInt(step.style.top, 10) || 0;
+    this.movingBranchOffsets = this.movingBranch.map(row => (parseInt(row.style.top, 10) || 0) - stepTop);
+    this.movingBranch.forEach(row => row.classList.add('branch-moving'));
+  }
+
+  private clearMovingBranch() {
+    this.movingBranch.forEach(row => row.classList.remove('branch-moving'));
+    this.movingBranch = [];
+    this.movingBranchOffsets = [];
+    this.liveRowOrder = null;
+    this.liveNewParentUid = null;
+    this.hideNewParentIndicator();
+    if (this.movingBranchElement) {
+      this.movingBranchElement.style.display = 'none';
+    }
+  }
+
+  /* Outlines the rows of the dragged step and its descendants, when it has any. */
+  private showMovingBranchOutline(step: GanttStepElement) {
+    if (this.movingBranch.length === 0) {
+      return;
+    }
+    const lastMoved: GanttStepElement = this.movingBranch[this.movingBranch.length - 1];
+    const top: number = parseInt(step.style.top, 10) || 0;
+    const bottom: number = (parseInt(lastMoved.style.top, 10) || 0) + getElementHeightWithMargin(lastMoved);
+    this.movingBranchElement.style.removeProperty('display');
+    this.movingBranchElement.style.top = top + 'px';
+    this.movingBranchElement.style.height = (bottom - top) + 'px';
+  }
+
+  /*
+   * Rows right below the step that are its descendants by parentUid, in row
+   * order. Empty when the step has no child rows.
+   */
+  protected getDescendantRows(step: GanttStepElement): Array<GanttStepElement> {
+    const rows: Array<GanttStepElement> = this.getRowSteps();
+    const index: number = rows.indexOf(step);
+    const branch: Array<GanttStepElement> = [];
+    if (index < 0 || !step.uid) {
+      return branch;
+    }
+    const branchUids: Set<string> = new Set([step.uid]);
+    for (let i = index + 1; i < rows.length; i++) {
+      const row: GanttStepElement = rows[i];
+      if (!row.parentUid || !branchUids.has(row.parentUid)) {
+        break;
+      }
+      branch.push(row);
+      if (row.uid) {
+        branchUids.add(row.uid);
+      }
+    }
+    return branch;
+  }
+
   private clearEventCapturePoint() {
+    this.clearMovingBranch();
     if (this._eventTargetStep) {
       if (this._eventTargetStep.moving) this._eventTargetStep.moving = false;
       if (this._eventTargetStep.resizing) this._eventTargetStep.resizing = false;
@@ -619,10 +714,62 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       // same row as the one the sub-step was shown over while moving
       return this.findRowStepAt(y - this.getContainerPageTop());
     }
+    if (!step.substep && this.movableStepsBetweenRows && this.liveRowReordering) {
+      return this.findLiveRowOrderDropTarget(step);
+    }
+    if (!step.substep && this.movableStepsBetweenRows && this.movingBranch.length > 0) {
+      return this.findBranchDropTarget(step, y - this.getContainerPageTop());
+    }
     const deltay: number = this.movableStepsBetweenRows ? y - this.capturePoint[1] : 0;
     return this.findStepElement(step, this.capturePointTopRelativeToContentPx,
       (this.capturePointTopRelativeToContentPx + getElementHeightWithMargin(step)), y - this.getContainerPageTop(),
       deltay);
+  }
+
+  /*
+   * With liveRowReordering, row to move the step with its branch to, by the
+   * order shown while dragging: the row after the branch when moved up, the
+   * row before it when moved down. Returns the step itself when the branch
+   * stays in place.
+   */
+  private findLiveRowOrderDropTarget(step: GanttStepElement): GanttStepElement {
+    const order: Array<GanttStepElement> = this.liveRowOrder;
+    if (!order) {
+      return step;
+    }
+    const from: number = this.getRowSteps().indexOf(step);
+    const at: number = order.indexOf(step);
+    if (at < from) {
+      return order[at + 1 + this.movingBranch.length];
+    }
+    return at > from ? order[at - 1] : step;
+  }
+
+  /*
+   * Without liveRowReordering, row to move the step with its branch to, for
+   * the pointer at the given y (relative to the content). The step is shown
+   * at the row under the pointer, in the layout without the move. Moving
+   * down, the target is the row the last row of the branch is shown over, as
+   * the branch is moved after it. Returns the step itself when the branch
+   * stays in place.
+   */
+  private findBranchDropTarget(step: GanttStepElement, y: number): GanttStepElement {
+    const rows: Array<GanttStepElement> = this.getRowSteps();
+    const from: number = rows.indexOf(step);
+    const to: number = from + this.movingBranch.length;
+    let index: number = rows.length - 1;
+    let rowBottom: number = 0;
+    for (let i = 0; i < rows.length; i++) {
+      rowBottom += getElementHeightWithMargin(rows[i]);
+      if (y < rowBottom) {
+        index = i;
+        break;
+      }
+    }
+    if (index > from) {
+      index = Math.min(index + this.movingBranch.length, rows.length - 1);
+    }
+    return (index < from || index > to) ? rows[index] : step;
   }
 
   private internalMoveOrResizeCompleted(step: GanttStepElement, newPosition: GanttStepElement, move: boolean, event: Event) {
@@ -662,6 +809,10 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
 
     if (move) {
       let movingBetweenRows: boolean = false;
+      // the parent decided while dragging with liveRowReordering, undefined otherwise
+      const newParentUid: string | null | undefined = this.liveRowReordering && this.movableStepsBetweenRows && !step.substep
+        ? (step.uid !== newStepUid ? this.liveNewParentUid : (step.parentUid || null))
+        : undefined;
       if (this.movableStepsBetweenRows) {
         if(step.substep) {
           this.resetBarYPosition(step);
@@ -669,6 +820,9 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
           movingBetweenRows = true;
           if(!this.posponedMoveDOMChanges) {
             this.moveStepPosition(step, newStepUid);
+            if (newParentUid !== undefined) {
+              step.parentUid = newParentUid;
+            }
           } else {
             // disable pointer events on step to avoid user interaction with it until
             // DOM structure is updated after move event is dispatched and handled.
@@ -689,6 +843,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
         detail: {
           uid: step.uid,
           newUid: newStepUid,
+          ...(newParentUid !== undefined ? { newParentUid } : {}),
           start: formatDateTime(startDate, this.getTimeZone()),
           end: formatDateTime(endDate, this.getTimeZone()),
           step: step,
@@ -735,8 +890,12 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     // avoid editing this._steps directly here (let LitElement do it automatically when DOM structure changes)
     const steps = this.getRowStepsAfterMove(step, newStepUid);
     if (steps) {
-      this.removeChild(step);
-      this.insertBefore(step, steps[steps.indexOf(step) + 1] ?? null);
+      const moved: Array<GanttStepElement> = [step, ...this.movingBranch];
+      const next: GanttStepElement = steps[steps.indexOf(moved[moved.length - 1]) + 1] ?? null;
+      moved.forEach(row => {
+        this.removeChild(row);
+        this.insertBefore(row, next);
+      });
       // Position the rows in the new order right away. Otherwise they keep the
       // old positions until slotchange, and a step moved up is painted under
       // the step it was moved over (DOM order), which then jumps a row down.
@@ -745,18 +904,21 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   }
 
   /*
-   * Rows in the order after the step is moved to the row of the step with the
-   * given uid, or null if there's no such step.
+   * Rows in the order after the step, with its branch, is moved to the row of
+   * the step with the given uid: before it when moving up, after it when
+   * moving down. Returns null if there's no such step outside the branch.
    */
   private getRowStepsAfterMove(step: GanttStepElement, newStepUid: string): Array<GanttStepElement> {
-    const steps = [...this.getRowSteps()];
-    const toIndex = steps.findIndex(s => s.uid === newStepUid);
-    if (toIndex < 0) {
+    const steps = this.getRowSteps();
+    const target = steps.find(s => s.uid === newStepUid);
+    const moved: Array<GanttStepElement> = [step, ...this.movingBranch];
+    if (!target || moved.includes(target)) {
       return null;
     }
-    steps.splice(steps.indexOf(step), 1);
-    steps.splice(toIndex, 0, step);
-    return steps;
+    const down: boolean = steps.indexOf(target) > steps.indexOf(step);
+    const rows = steps.filter(s => !moved.includes(s));
+    rows.splice(rows.indexOf(target) + (down ? 1 : 0), 0, ...moved);
+    return rows;
   }
 
   private updateStepYPosition(step: GanttStepElement, deltay: number) {
@@ -764,19 +926,163 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       this.updateSubStepYPosition(step, deltay);
       return;
     }
+    if (this.liveRowReordering) {
+      this.updateLiveRowOrder(step, deltay);
+    } else {
+      this.updateBranchYPosition(step, deltay);
+    }
+    this.showMovingBranchOutline(step);
+  }
+
+  /* Without liveRowReordering, moves the step with its branch a row up or down when dragged past its edge. */
+  private updateBranchYPosition(step: GanttStepElement, deltay: number) {
     const stepHeight: number = getElementHeightWithMargin(step);
     const stepTop: number = parseInt(step.style.top, 10) || 0;
     const maxStepEdgeDeltaUp: number = stepTop - this._getRelativeCapturePointY();
     const maxStepEdgeDeltaDown: number = stepHeight + maxStepEdgeDeltaUp;
+    // the branch moves with the step and has to fit in the content too
+    const branchHeight: number = this.movingBranch.reduce((height, row) => height + getElementHeightWithMargin(row), stepHeight);
 
+    let newTop: number = stepTop;
     if (deltay <= maxStepEdgeDeltaUp) {
       // move up
       if ((stepTop - stepHeight) >= 0) {
-        step.style.top = stepTop - stepHeight + "px";
+        newTop = stepTop - stepHeight;
       }
     } else if (deltay >= maxStepEdgeDeltaDown) {
       // move down
-      step.style.top = Math.min(this.getContent().clientHeight - stepHeight, stepTop + stepHeight) + "px";
+      newTop = Math.max(stepTop, Math.min(this.getContent().clientHeight - branchHeight, stepTop + stepHeight));
+    }
+    if (newTop !== stepTop) {
+      step.style.top = newTop + "px";
+      this.movingBranch.forEach((row, i) => row.style.top = newTop + this.movingBranchOffsets[i] + "px");
+    }
+  }
+
+  /*
+   * With liveRowReordering, shows the rows in the order they get when the
+   * dragged step, with its branch, is dropped: the step is placed where its
+   * top is nearest to the dragged position and the other rows make room for
+   * it. Below the last row it becomes the last.
+   */
+  private updateLiveRowOrder(step: GanttStepElement, deltay: number) {
+    const moved: Array<GanttStepElement> = [step, ...this.movingBranch];
+    const order: Array<GanttStepElement> = this.getRowSteps().filter(row => !moved.includes(row));
+    const draggedTop: number = this.capturePointTopPx + deltay;
+    let index: number = 0;
+    let top: number = 0;
+    let nearest: number = Infinity;
+    for (let i = 0; i <= order.length; i++) {
+      if (Math.abs(top - draggedTop) < nearest) {
+        nearest = Math.abs(top - draggedTop);
+        index = i;
+      }
+      if (i < order.length) {
+        top += getElementHeightWithMargin(order[i]);
+      }
+    }
+    order.splice(index, 0, ...moved);
+    this.liveRowOrder = order;
+    this.updateStepsYPosition(order);
+    this.liveNewParentUid = this.findNewParentUid(step, order);
+    this.showNewParentIndicator(step, order);
+  }
+
+  /*
+   * Uid of the parent the step gets when dropped in the given row order, null
+   * for a top-level step. Decided by the rows right above (previous) and below
+   * (next) the moved branch:
+   * - first or last row: top-level step
+   * - previous row is the old parent, or the parent of the next row: child of the previous row
+   * - otherwise: sibling of the previous row
+   * A step left in its row keeps its parent.
+   */
+  private findNewParentUid(step: GanttStepElement, order: Array<GanttStepElement>): string {
+    const oldParentUid: string = step.parentUid || null;
+    const at: number = order.indexOf(step);
+    if (at === this.getRowSteps().indexOf(step)) {
+      return oldParentUid;
+    }
+    const previous: GanttStepElement = order[at - 1];
+    const next: GanttStepElement = order[at + 1 + this.movingBranch.length];
+    if (!previous || !next) {
+      return null;
+    }
+    if ((oldParentUid && previous.uid === oldParentUid) || (next.parentUid && next.parentUid === previous.uid)) {
+      return previous.uid;
+    }
+    return previous.parentUid || null;
+  }
+
+  /*
+   * When the dragged step would get a new parent, highlights the parent's row
+   * and the rows from it to the end of the dragged branch, and labels the step
+   * (newParent): "child", or "root" for a top-level step. The rows of the
+   * step's siblings under its new or current parent are highlighted too,
+   * except among the top-level steps.
+   */
+  private showNewParentIndicator(step: GanttStepElement, order: Array<GanttStepElement>) {
+    this.showSiblingRows(step, order);
+    if (this.liveNewParentUid === (step.parentUid || null)) {
+      this.hideNewParentRows();
+      return;
+    }
+    step.newParent = this.liveNewParentUid ? 'child' : 'root';
+    const parent: GanttStepElement = this.liveNewParentUid ? order.find(row => row.uid === this.liveNewParentUid) : null;
+    if (!parent) {
+      this.newParentRowElement.style.display = 'none';
+      this.newParentRangeElement.style.display = 'none';
+      return;
+    }
+    const lastMoved: GanttStepElement = this.movingBranch[this.movingBranch.length - 1] ?? step;
+    const parentTop: number = parseInt(parent.style.top, 10) || 0;
+    const parentBottom: number = parentTop + getElementHeightWithMargin(parent);
+    const rangeBottom: number = (parseInt(lastMoved.style.top, 10) || 0) + getElementHeightWithMargin(lastMoved);
+    this.newParentRowElement.style.removeProperty('display');
+    this.newParentRowElement.style.top = parentTop + 'px';
+    this.newParentRowElement.style.height = (parentBottom - parentTop) + 'px';
+    this.newParentRangeElement.style.removeProperty('display');
+    this.newParentRangeElement.style.top = parentBottom + 'px';
+    this.newParentRangeElement.style.height = Math.max(0, rangeBottom - parentBottom) + 'px';
+  }
+
+  /* Highlights the rows of the other children of the dragged step's parent after the drop. */
+  private showSiblingRows(step: GanttStepElement, order: Array<GanttStepElement>) {
+    const parentUid: string = this.liveNewParentUid;
+    const moved: Array<GanttStepElement> = [step, ...this.movingBranch];
+    const siblings: Array<GanttStepElement> = parentUid
+      ? order.filter(row => row.parentUid === parentUid && !moved.includes(row))
+      : [];
+    const container: HTMLDivElement = this.siblingRowsElement;
+    while (container.children.length > siblings.length) {
+      container.lastElementChild.remove();
+    }
+    siblings.forEach((sibling, i) => {
+      let el = container.children[i] as HTMLDivElement;
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'new-parent sibling-row';
+        container.appendChild(el);
+      }
+      el.style.top = (parseInt(sibling.style.top, 10) || 0) + 'px';
+      el.style.height = getElementHeightWithMargin(sibling) + 'px';
+    });
+  }
+
+  private hideNewParentIndicator() {
+    this.hideNewParentRows();
+    this.siblingRowsElement?.replaceChildren();
+  }
+
+  private hideNewParentRows() {
+    this.getSteps().forEach(row => {
+      if (row.newParent) {
+        row.newParent = undefined;
+      }
+    });
+    if (this.newParentRowElement) {
+      this.newParentRowElement.style.display = 'none';
+      this.newParentRangeElement.style.display = 'none';
     }
   }
 

@@ -4,6 +4,18 @@ All notable changes to `tltv-gantt-element` are documented here. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `parentUid` step property: a step dragged to another row takes its child
+  rows along.
+- `liveRowReordering` option: while a step is dragged to another row, the
+  other rows make room for it, and a new parent of the step is highlighted.
+- `newParentUid` in `ganttStepMove` details with `liveRowReordering`.
+- Sibling rows of a dragged child step are highlighted with `liveRowReordering`.
+- A dragged step with child rows is outlined together with them.
+
 ## [1.1.4] - 2026-12-18
 
 ### Fixed

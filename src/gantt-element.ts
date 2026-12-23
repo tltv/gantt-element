@@ -126,6 +126,11 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
         --gantt-element-width: 100%;
         --gantt-element-height: auto;
         --gantt-current-time-color: #e53935;
+        --gantt-new-parent-color: rgba(25, 118, 210, 0.22);
+        --gantt-new-parent-range-color: rgba(25, 118, 210, 0.07);
+        --gantt-sibling-color: rgba(255, 160, 0, 0.18);
+        --gantt-moving-branch-color: #1976d2;
+        --gantt-moving-branch-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 
         width: var(--gantt-element-width);
         height: var(--gantt-element-height);
@@ -169,6 +174,37 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
         z-index: 1;
       }
 
+      /* New parent of a dragged step (liveRowReordering), behind the steps. */
+      .new-parent {
+        position: absolute;
+        left: 0;
+        right: 0;
+        z-index: 0;
+        pointer-events: none;
+      }
+      #new-parent-row {
+        background: var(--gantt-new-parent-color);
+      }
+      #new-parent-range {
+        background: var(--gantt-new-parent-range-color);
+      }
+      .sibling-row {
+        background: var(--gantt-sibling-color);
+      }
+
+      /* Outline of a dragged step with its child rows, over the other rows' steps, under the branch's. */
+      #moving-branch {
+        position: absolute;
+        left: 0;
+        right: 0;
+        box-sizing: border-box;
+        border: 2px solid var(--gantt-moving-branch-color);
+        border-radius: 4px;
+        box-shadow: var(--gantt-moving-branch-shadow);
+        z-index: 2;
+        pointer-events: none;
+      }
+
       #mv-el {
         position: absolute;
 				top: 0;
@@ -202,6 +238,10 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
       </timeline-element>
       <div id="container">
         <div id="content">
+          <div id="new-parent-row" class="new-parent" style="display: none;"></div>
+          <div id="new-parent-range" class="new-parent" style="display: none;"></div>
+          <div id="sibling-rows"></div>
+          <div id="moving-branch" style="display: none;"></div>
           <slot @slotchange=${this.handleSlotchange}></slot>
           <div id="current-time" style="display: none;"></div>
         </div>

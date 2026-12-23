@@ -75,6 +75,7 @@
     <div class="main">
       <div class="tools">
         <button onclick="addNewStep()">Add new step</button>
+        <button onclick="addStepBranch()">Add step branch</button>
         Resolution:<select id="ganttresolution" onchange="onResolutionChange()">
           <option value="Hour">Hour</option>
           <option value="Day" selected>Day</option>
@@ -87,6 +88,7 @@
         Fast Touch Mode:<input id="ganttfasttouchmode" type="checkbox" onchange="onFastTouchModeChange()" value="false" title="Fast Touch Mode makes touch move events more responsive but in expense of scrolling working anywhere over the content area."></input>
         Current Time:<input id="ganttcurrenttime" type="checkbox" onchange="onCurrentTimeChange()" title="Highlight current day in the timeline and show current time as a vertical line. Moves the range around today if needed."></input>
         Snap:<input id="ganttsnap" type="checkbox" onchange="onSnapChange()" title="Moved and resized steps snap to the start of the nearest hour, day, week, month or year, depending on the resolution."></input>
+        Live row reordering:<input id="ganttlivereorder" type="checkbox" checked onchange="onLiveRowReorderingChange()" title="While a step is dragged to another row, the other rows make room for it, showing the order after the drop."></input>
       </div>
       <div class="wrapper-for-gantt">
         <div id="left-wrapper">
@@ -95,7 +97,7 @@
             <div id="left-content"></div>
           </div>
         </div>
-        <gantt-element id="gantt" resolution="Day" start="2020-04-01" end="2020-06-05">
+        <gantt-element id="gantt" resolution="Day" liverowreordering start="2020-04-01" end="2020-06-05">
           <gantt-step-element caption="Step A" start="2020-04-07T00:00:00" end="2020-04-11T00:00:00">
             <span id="progress-element"></span>
           </gantt-step-element>
@@ -175,6 +177,23 @@
         document.getElementById("left-content").style.height = "calc(" + document.getElementById("left-content").style.height + " + 30px)";
       }
 
+      /* Adds a branch of steps linked with parentuid: dragging the parent to another row takes its child rows along. */
+      let branchCount = 0;
+      function addStepBranch() {
+        const n = ++branchCount;
+        const rows = [
+          { uid: `branch-${n}`, caption: `Branch ${n}`, start: "2020-04-07", end: "2020-04-20" },
+          { uid: `branch-${n}.1`, parent: `branch-${n}`, caption: `Branch ${n}.1`, start: "2020-04-07", end: "2020-04-12" },
+          { uid: `branch-${n}.1.1`, parent: `branch-${n}.1`, caption: `Branch ${n}.1.1`, start: "2020-04-08", end: "2020-04-10" },
+          { uid: `branch-${n}.2`, parent: `branch-${n}`, caption: `Branch ${n}.2`, start: "2020-04-13", end: "2020-04-20" },
+        ];
+        document.getElementById("gantt").insertAdjacentHTML("beforeend", rows.map(row =>
+          `<gantt-step-element uid="${row.uid}" ${row.parent ? `parentuid="${row.parent}"` : ""} caption="${row.caption}"`
+          + ` start="${shiftDemoDate(row.start + "T00:00:00")}" end="${shiftDemoDate(row.end + "T23:59:59")}"`
+          + ` backgroundColor="${row.parent ? "#e8eaf6" : "#c5cae9"}"></gantt-step-element>`).join(""));
+        document.getElementById("left-content").style.height = "calc(" + document.getElementById("left-content").style.height + ` + ${rows.length * 30}px)`;
+      }
+
       function onWidthChange() {
         document.getElementById("gantt").style.setProperty("--gantt-element-width", document.getElementById("ganttwidth").value);  
         document.getElementById("gantt").updateSize();
@@ -202,6 +221,10 @@
         gantt.currentTimeVisible = visible;
       }
 
+      function onLiveRowReorderingChange() {
+        document.getElementById("gantt").liveRowReordering = document.getElementById("ganttlivereorder").checked;
+      }
+
       function onSnapChange() {
         document.getElementById("gantt").snapToResolution = document.getElementById("ganttsnap").checked;
       }
@@ -226,6 +249,7 @@
         if (isRestored("ganttfasttouchmode")) onFastTouchModeChange();
         if (isRestored("ganttcurrenttime")) onCurrentTimeChange();
         if (isRestored("ganttsnap")) onSnapChange();
+        if (isRestored("ganttlivereorder")) onLiveRowReorderingChange();
       });
 
       // Keep the left panel aligned with the gantt: header as tall as the timeline, and
