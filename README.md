@@ -116,9 +116,9 @@ CSS custom properties:
 | `--gantt-element-height` | `auto` | Height of the gantt. With a fixed height the content scrolls vertically. |
 | `--grid-line-color` | `#eee` | Color of the background grid lines. |
 | `--gantt-current-time-color` | `#e53935` | Color of the current time line. |
-| `--gantt-hierarchy-line-color` | `#8c8c8c` | Color of the lines from parent steps to their child rows (`hierarchyLinesVisible`) and of their dots. |
+| `--gantt-hierarchy-line-color` | `#8c8c8c` | Color of the lines from parent steps to their child rows (`hierarchyLinesVisible`). Dots take the color of their line. |
 | `--gantt-hierarchy-line-color-2` ... `-5` | `#d96f1e`, `#2f86d6`, `#4c9f38`, `#9a6ad6` | Colors of the lines moved next to another line in the same column, to tell them apart. Each move takes the next color, after the fifth the first one again. The defaults work on light and dark backgrounds. |
-| `--gantt-hierarchy-line-width` | `1px` | Width of those lines. |
+| `--gantt-hierarchy-line-width` | `1px` | Width of the hierarchy lines. |
 | `--gantt-new-parent-color` | `rgba(25, 118, 210, 0.22)` | With `liveRowReordering`, highlight of the new parent's row while a step is dragged. |
 | `--gantt-new-parent-range-color` | `rgba(25, 118, 210, 0.07)` | Highlight of the rows from the new parent to the end of the dragged branch. |
 | `--gantt-moving-branch-color` | `#1976d2` | Outline of a dragged step's branch: the step and its child rows (see the step's `parentUid`). |

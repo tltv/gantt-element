@@ -34,12 +34,12 @@ export type { GanttSnapContext, GanttSnapFunction } from './util/snap.js';
  * @cssprop [--gantt-element-height=auto] - Height of the gantt. With a fixed height the content scrolls vertically.
  * @cssprop [--grid-line-color=#eee] - Color of the background grid lines.
  * @cssprop [--gantt-current-time-color=#e53935] - Color of the current time line (`currentTimeVisible`).
- * @cssprop [--gantt-hierarchy-line-color=#8c8c8c] - Color of the lines from parent steps to their child rows (`hierarchyLinesVisible`), and of the dots where the lines enter steps hidden.
+ * @cssprop [--gantt-hierarchy-line-color=#8c8c8c] - Color of the lines from parent steps to their child rows (`hierarchyLinesVisible`), and of the dots where hidden lines enter steps. Dots of moved lines take their line's color.
  * @cssprop [--gantt-hierarchy-line-color-2=#d96f1e] - Color of a line moved next to another line in the same column, to tell them apart. Each move takes the next color, after the fifth the first one again.
  * @cssprop [--gantt-hierarchy-line-color-3=#2f86d6] - Third color of the lines.
  * @cssprop [--gantt-hierarchy-line-color-4=#4c9f38] - Fourth color of the lines.
  * @cssprop [--gantt-hierarchy-line-color-5=#9a6ad6] - Fifth color of the lines.
- * @cssprop [--gantt-hierarchy-line-width=1px] - Width of those lines.
+ * @cssprop [--gantt-hierarchy-line-width=1px] - Width of the hierarchy lines.
  */
 @customElement('gantt-element')
 export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {

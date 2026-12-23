@@ -13,6 +13,8 @@ type RowLayout = {
     rows: Array<GanttStepElement>,
     tops: Array<number>,
     heights: Array<number>,
+    /* Measured when the lines are first drawn for the layout. */
+    bars?: BarOffsets,
 };
 
 /* Tops and bottoms of the rows' bars, relative to the tops of the rows. */
@@ -304,13 +306,17 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
         // last row of the dragged branch: the row above the next row of the others
         const draggedLast: number = draggedRows.length > 0 ? rows.indexOf(draggedRows[draggedRows.length - 1]) : -1;
         const indexes: Array<number> = rows.map((_, i) => i);
-        // measured here, only when drawn: all reads together, after the frame's style changes
-        const bars: BarOffsets = { tops: [], bottoms: [] };
-        rows.forEach(row => {
-            const top: number = parseInt(getComputedStyle(row).marginTop, 10) || 0;
-            bars.tops.push(top);
-            bars.bottoms.push(top + Math.round(ElementUtil.getHeight(row)));
-        });
+        // measured once per layout, when first drawn: all reads together, after the frame's style changes
+        if (!this._rowLayout.bars) {
+            const measured: BarOffsets = { tops: [], bottoms: [] };
+            rows.forEach(row => {
+                const top: number = parseInt(getComputedStyle(row).marginTop, 10) || 0;
+                measured.tops.push(top);
+                measured.bottoms.push(top + Math.round(ElementUtil.getHeight(row)));
+            });
+            this._rowLayout.bars = measured;
+        }
+        const bars: BarOffsets = this._rowLayout.bars;
         const others = this.buildHierarchyPaths(indexes.filter(i => !dragged.has(rows[i]) || i === draggedStep), bars,
             draggedStep, this.getDraggedHierarchyParentUid(), draggedLast);
         const branch = this.buildHierarchyPaths(indexes.filter(i => dragged.has(rows[i])), bars);
@@ -355,9 +361,8 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
     private buildHierarchyPaths(indexes: Array<number>, bars: BarOffsets,
         draggedStep: number = -1, draggedStepParentUid: string = null, draggedLast: number = draggedStep)
         : { lines: Array<string>, dots: Array<string>, draggedStepDots: Array<string> } {
-        const { rows, tops: layoutTops, heights } = this._rowLayout;
-        const shift = (i: number) => (parseFloat(rows[i].style.top) || 0) - layoutTops[i];
-        const tops = (i: number) => layoutTops[i] + shift(i);
+        const { rows, heights } = this._rowLayout;
+        const tops = (i: number) => parseFloat(rows[i].style.top) || 0;
         const barTops = (i: number) => tops(i) + bars.tops[i];
         const barBottoms = (i: number) => tops(i) + bars.bottoms[i];
         const contentWidth: number = this.getContentWidth();
@@ -376,6 +381,9 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
         type Parent = { uid: string, parent: Parent, x: number, top: number, bottom: number, children: Array<number>, position: number, moves: number };
         const parents: Array<Parent> = [];
         const open: Array<Parent> = [];
+        // the given rows from the top as shown: a step dragged without liveRowReordering is out of the layout order
+        const shown: Array<number> = [...indexes].sort((a, b) => tops(a) - tops(b));
+        const shownPosition: Map<number, number> = new Map(shown.map((i, n) => [i, n]));
         // index of the row above each row, among the given ones
         const previous: Map<number, number> = new Map();
         indexes.forEach((i, n) => {
@@ -397,7 +405,7 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
                 parent.bottom = Math.max(parent.bottom, middle);
             }
             if (row.uid) {
-                const node: Parent = { uid: row.uid, parent, x, top: barBottoms(i), bottom: barBottoms(i), children: [], position: n, moves: 0 };
+                const node: Parent = { uid: row.uid, parent, x, top: barBottoms(i), bottom: barBottoms(i), children: [], position: shownPosition.get(i), moves: 0 };
                 parents.push(node);
                 open.push(node);
             }
@@ -410,12 +418,12 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
         /*
          * Whether the bars between the given y coordinates hide a vertical line
          * at x, except for less than the minimum gap. The rows are walked up
-         * from the given position among the given rows.
+         * from the given position among the rows as shown.
          */
         const hiddenBetween = (x: number, from: number, to: number, position: number): boolean => {
             let covered: number = 0;
             for (let n = position; n >= 0; n--) {
-                const i: number = indexes[n];
+                const i: number = shown[n];
                 if (barBottoms(i) <= from) {
                     break;
                 }
@@ -443,21 +451,36 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
          * From the top: a line that would look like the same line as one above
          * it is moved next to it, on the right. Each move takes the next color, so
          * that the next columns differ; after the last color the first one again.
+         * The placed lines are kept in columns of the spacing's width, so that
+         * only the lines in the columns next to a line's x are compared with it.
          */
-        const placed: Array<Parent> = [];
+        const placed: Map<number, Array<{ parent: Parent, order: number }>> = new Map();
+        const column = (x: number) => spacing > 0 ? Math.floor(x / spacing) : 0;
+        // the placed lines that may be within the spacing from x, in the order placed
+        const near = (x: number) => [-1, 0, 1].flatMap(d => placed.get(column(x) + d) ?? []).sort((a, b) => a.order - b.order);
+        let placedCount: number = 0;
         parents.filter(parent => parent.children.length > 0).forEach(parent => {
             let moved: boolean = true;
             while (moved) {
                 moved = false;
-                for (const earlier of placed) {
-                    if (merged(parent, earlier)) {
-                        parent.x = round(earlier.x + spacing);
-                        parent.moves = earlier.moves + 1;
+                // as when comparing with all the placed lines in order: after a move, the ones placed later
+                let candidates = near(parent.x);
+                for (let n = 0; n < candidates.length; n++) {
+                    const earlier = candidates[n];
+                    if (merged(parent, earlier.parent)) {
+                        parent.x = round(earlier.parent.x + spacing);
+                        parent.moves = earlier.parent.moves + 1;
                         moved = true;
+                        candidates = near(parent.x).filter(c => c.order > earlier.order);
+                        n = -1;
                     }
                 }
             }
-            placed.push(parent);
+            const key: number = column(parent.x);
+            if (!placed.has(key)) {
+                placed.set(key, []);
+            }
+            placed.get(key).push({ parent, order: placedCount++ });
             const x: number = parent.x;
             const color: number = parent.moves % GanttStepsBase.HIERARCHY_LINE_COLORS;
             if (parent.bottom > parent.top) {

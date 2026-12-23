@@ -22,7 +22,7 @@ const tree = [
 const svg = (gantt: GanttElement) => shadow(gantt, 'hierarchy-lines');
 /** Segments of the paths in the layer, e.g. "M13.333 30V45", sorted: all, or only of the given path. */
 const layer = (gantt: GanttElement, id: string, selector = 'path') => [...shadow(gantt, id).querySelectorAll(selector)]
-  .flatMap(path => path.getAttribute('d')?.match(/M[^M]+/g) ?? []).sort();
+  .flatMap((path): Array<string> => path.getAttribute('d')?.match(/M[^M]+/g) ?? []).sort();
 const segments = (gantt: GanttElement) => layer(gantt, 'hierarchy-lines');
 /** Lines and dots in the given color, 1 to 5. */
 const colored = (gantt: GanttElement, color: number) => {
