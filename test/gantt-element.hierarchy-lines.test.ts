@@ -29,6 +29,11 @@ const x = (step: GanttStepElement) => Math.round(parseFloat(step.stepLeft) * 100
 const dots = (gantt: GanttElement) => shadow(gantt, 'hierarchy-dots').querySelector('path')!.getAttribute('d')?.match(/M[^M]+/g)?.sort() ?? [];
 /** Dot where the line down from the parent enters the child's bar, at its top. */
 const dot = (parent: GanttStepElement, top: number) => `M${x(parent)} ${top}h0`;
+/** Segments of the lines or dots of a dragged branch, sorted. */
+const draggedLines = (gantt: GanttElement) => shadow(gantt, 'dragged-hierarchy-lines').querySelector('path')!.getAttribute('d')?.match(/M[^M]+/g)?.sort() ?? [];
+const draggedDots = (gantt: GanttElement) => shadow(gantt, 'dragged-hierarchy-dots').querySelector('path')!.getAttribute('d')?.match(/M[^M]+/g)?.sort() ?? [];
+/** X in the paths for a 'left' in pixels. */
+const xPx = (gantt: GanttElement, left: number) => Math.round(left * 100 / content(gantt).getBoundingClientRect().width * 1000) / 1000;
 const rail = (parent: GanttStepElement, top: number, bottom: number) => `M${x(parent)} ${top}V${bottom}`;
 const tick = (parent: GanttStepElement, child: GanttStepElement, y: number) => `M${x(parent)} ${y}H${x(child)}`;
 
@@ -173,21 +178,26 @@ describe('hierarchy lines', () => {
       expect(dots(gantt)).toEqual([]);
     });
 
-    test('of the dragged branch are hidden while dragging', async () => {
+    test('of the dragged branch are drawn with it while dragging', async () => {
       const gantt = await fixture({ ...props, liveRowReordering: true }, [
         step('a', '', '05', '10'), step('a1', 'a', '05', '08'), step('b', '', '12', '15'), step('b1', 'b', '12', '14'),
       ]);
       const [a, , b] = rowSteps(gantt);
       expect(dots(gantt)).toEqual([dot(a, 30), dot(b, 90)].sort());
+      expect(draggedDots(gantt)).toEqual([]);
       const [cx, cy] = center(a);
       mouse('mousedown', cx, cy, { target: a });
       await frames(3);
       mouse('mousemove', cx + DAY_PX, cy, { target: a });
       await frames(2);
       expect(dots(gantt)).toEqual([dot(b, 90)]);
+      // A moved a day later still covers the line, 8px inside A
+      expect(draggedDots(gantt)).toEqual([`M${xPx(gantt, 5 * DAY_PX)} 30h0`]);
+      expect(getComputedStyle(shadow(gantt, 'dragged-hierarchy-dots')).zIndex).toBe('3');
       mouse('mouseup', cx + DAY_PX, cy, { target: a });
       await frames(3);
       expect(dots(gantt)).toEqual([dot(a, 30), dot(b, 90)].sort());
+      expect(draggedDots(gantt)).toEqual([]);
     });
   });
 
@@ -199,7 +209,7 @@ describe('hierarchy lines', () => {
     expect(shadow(gantt, 'hierarchy-dots').style.display).toBe('none');
   });
 
-  test('of the dragged branch are hidden while dragging and drawn again after the drop', async () => {
+  test('of the dragged branch are drawn with it over the other rows', async () => {
     const gantt = await fixture({ ...props, liveRowReordering: true }, tree);
     const [a, a1, a2, b, c] = rowSteps(gantt);
     c.parentUid = 'b';
@@ -211,15 +221,79 @@ describe('hierarchy lines', () => {
     await frames(3);
     mouse('mousemove', cx - DAY_PX, cy, { target: a });
     await frames(2);
-    // only B > C is left
     expect(segments(gantt)).toEqual([rail(b, 120, 135), tick(b, c, 135)].sort());
+    // from where A is dragged, a day earlier
+    const dragged = xPx(gantt, 3 * DAY_PX);
+    expect(draggedLines(gantt)).toEqual([
+      `M${dragged} 30V45`, `M${dragged} 45H${x(a1)}`,
+      rail(a1, 60, 75), tick(a1, a2, 75),
+    ].sort());
+    expect(getComputedStyle(shadow(gantt, 'dragged-hierarchy-lines')).zIndex).toBe('2');
     mouse('mouseup', cx - DAY_PX, cy, { target: a });
     await frames(3);
+    expect(draggedLines(gantt)).toEqual([]);
     expect(segments(gantt)).toEqual([
       rail(a, 30, 45), tick(a, a1, 45),
       rail(a1, 60, 75), tick(a1, a2, 75),
       rail(b, 120, 135), tick(b, c, 135),
     ].sort());
+  });
+
+  test('of the dragged branch follow it over the other rows without liveRowReordering', async () => {
+    const gantt = await fixture(props, [...tree, { attrs: { uid: 'd', start: '2020-04-16T00:00:00', end: '2020-04-18T00:00:00', caption: 'D' } }]);
+    const [a, a1, a2] = rowSteps(gantt);
+    const [cx, cy] = center(a);
+    mouse('mousedown', cx, cy, { target: a });
+    await frames(3);
+    mouse('mousemove', cx, cy + 45, { target: a });
+    await frames(2);
+    const top = parseFloat(a.style.top);
+    expect(top).toBeGreaterThan(0);
+    expect(draggedLines(gantt)).toEqual([
+      rail(a, top + 30, top + 45), tick(a, a1, top + 45),
+      rail(a1, top + 60, top + 75), tick(a1, a2, top + 75),
+    ].sort());
+    expect(segments(gantt)).toEqual([]);
+    mouse('mouseup', cx, cy + 45, { target: a });
+    await frames(3);
+  });
+
+  test('connect a dragged step to its parent, with its dot over the step', async () => {
+    const gantt = await fixture({ ...props, liveRowReordering: true }, tree);
+    const [a, a1, a2] = rowSteps(gantt);
+    const [cx, cy] = center(a1);
+    mouse('mousedown', cx, cy, { target: a1 });
+    await frames(3);
+    // A1 a day earlier, starting with A
+    mouse('mousemove', cx - DAY_PX, cy, { target: a1 });
+    await frames(2);
+    const dragged = xPx(gantt, 4 * DAY_PX);
+    expect(dragged).toBe(x(a));
+    // A's line enters A1 right below A
+    expect(segments(gantt)).toEqual([rail(a, 30, 45)]);
+    expect(dots(gantt)).toEqual([]);
+    expect(draggedDots(gantt)).toEqual([dot(a, 30)]);
+    expect(draggedLines(gantt)).toEqual([`M${dragged} 60V75`, `M${dragged} 75H${x(a2)}`].sort());
+    mouse('mouseup', cx - DAY_PX, cy, { target: a1 });
+    await frames(3);
+    expect(draggedDots(gantt)).toEqual([]);
+    expect(dots(gantt)).toEqual([dot(a, 30)]);
+  });
+
+  test('connect a dragged step to its parent without liveRowReordering', async () => {
+    const gantt = await fixture(props, tree);
+    const [a, a1, a2] = rowSteps(gantt);
+    const [cx, cy] = center(a1);
+    mouse('mousedown', cx, cy, { target: a1 });
+    await frames(3);
+    mouse('mousemove', cx, cy + 45, { target: a1 });
+    await frames(2);
+    const top = parseFloat(a1.style.top);
+    expect(top).toBeGreaterThan(30);
+    expect(segments(gantt)).toEqual([rail(a, 30, top + 15), tick(a, a1, top + 15)].sort());
+    expect(draggedLines(gantt)).toEqual([rail(a1, top + 30, top + 45), tick(a1, a2, top + 45)].sort());
+    mouse('mouseup', cx, cy + 45, { target: a1 });
+    await frames(3);
   });
 
   test('follow rows moved with a branch', async () => {

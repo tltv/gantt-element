@@ -44,6 +44,8 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
     @query('#content') protected _content: HTMLDivElement;
     @query('#hierarchy-lines') private _hierarchyLines: SVGSVGElement;
     @query('#hierarchy-dots') private _hierarchyDots: SVGSVGElement;
+    @query('#dragged-hierarchy-lines') private _draggedHierarchyLines: SVGSVGElement;
+    @query('#dragged-hierarchy-dots') private _draggedHierarchyDots: SVGSVGElement;
 
     /* Pixels the hierarchy lines start inside the parent's bar, and end inside the child's. */
     private static readonly HIERARCHY_LINE_INSET = 8;
@@ -58,7 +60,7 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
             if (this.hierarchyLinesVisible) {
                 this._requestHierarchyLinesUpdate();
             } else {
-                [this._hierarchyLines, this._hierarchyDots].forEach(svg => svg?.style.setProperty('display', 'none'));
+                this.getHierarchyLayers().forEach(svg => svg?.style.setProperty('display', 'none'));
             }
         }
     }
@@ -264,25 +266,47 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
         });
     }
 
-    /* Rows left out of the hierarchy lines, e.g. while dragged. */
-    protected getRowsHiddenFromHierarchyLines(): Set<GanttStepElement> {
-        return new Set();
+    /*
+     * Rows of a branch dragged over the other rows, the dragged step first.
+     * Their lines are drawn over the other rows. Empty when not dragging.
+     */
+    protected getDraggedHierarchyRows(): Array<GanttStepElement> {
+        return [];
+    }
+
+    /* Uid of the parent the dragged step is connected to while dragging, null for none. */
+    protected getDraggedHierarchyParentUid(): string {
+        return null;
+    }
+
+    private getHierarchyLayers(): Array<SVGSVGElement> {
+        return [this._hierarchyLines, this._hierarchyDots, this._draggedHierarchyLines, this._draggedHierarchyDots];
     }
 
     /*
      * Draws all hierarchy lines as one SVG path behind the steps, and the dots
      * where hidden lines enter the child steps as another one over the steps.
+     * A dragged branch gets its own two paths, drawn with the dragged rows.
+     * The dragged step is connected to its parent with the other rows, as
+     * after the drop, but its dot is drawn over it.
      * X is in percents of the content width (as the steps' left), y in pixels.
      */
     private updateHierarchyLines() {
-        const lines = this._hierarchyLines;
-        const dots = this._hierarchyDots;
-        if (!lines || !dots || !this.hierarchyLinesVisible || !this._rowLayout) {
+        const layers: Array<SVGSVGElement> = this.getHierarchyLayers();
+        if (layers.some(svg => !svg) || !this.hierarchyLinesVisible || !this._rowLayout) {
             return;
         }
+        const rows: Array<GanttStepElement> = this._rowLayout.rows;
+        const draggedRows: Array<GanttStepElement> = this.getDraggedHierarchyRows();
+        const dragged: Set<GanttStepElement> = new Set(draggedRows);
+        const draggedStep: number = draggedRows.length > 0 ? rows.indexOf(draggedRows[0]) : -1;
+        const indexes: Array<number> = rows.map((_, i) => i);
+        const others = this.buildHierarchyPaths(indexes.filter(i => !dragged.has(rows[i]) || i === draggedStep),
+            draggedStep, this.getDraggedHierarchyParentUid());
+        const branch = this.buildHierarchyPaths(indexes.filter(i => dragged.has(rows[i])));
         const height: number = this._rowLayout.heights.reduce((sum, h) => sum + h, 0);
-        const paths = this.buildHierarchyPaths();
-        [[lines, paths.lines], [dots, paths.dots]].forEach(([svg, d]: [SVGSVGElement, string]) => {
+        [others.lines, others.dots, branch.lines, branch.dots + others.draggedStepDots].forEach((d, i) => {
+            const svg: SVGSVGElement = layers[i];
             svg.setAttribute('viewBox', `0 0 100 ${height || 1}`);
             svg.style.height = height + 'px';
             svg.style.transform = `translateX(${GanttStepsBase.HIERARCHY_LINE_INSET}px)`;
@@ -306,10 +330,19 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
      *
      * The vertical line of a child starting with its parent would overlap the
      * parent's line: it's moved next to it.
+     *
+     * Drawn for the rows with the given indexes in the row layout, at their
+     * current positions: rows and steps being dragged are positioned with
+     * 'top', and 'left' and 'width' in pixels. The dragged step, if given, is
+     * connected to the given parent, and its dot is returned separately.
      */
-    private buildHierarchyPaths(): { lines: string, dots: string } {
-        const { rows, tops, heights, barTops, barBottoms } = this._rowLayout;
-        const hidden: Set<GanttStepElement> = this.getRowsHiddenFromHierarchyLines();
+    private buildHierarchyPaths(indexes: Array<number>, draggedStep: number = -1, draggedStepParentUid: string = null)
+        : { lines: string, dots: string, draggedStepDots: string } {
+        const { rows, tops: layoutTops, heights, barTops: layoutBarTops, barBottoms: layoutBarBottoms } = this._rowLayout;
+        const shift = (i: number) => (parseFloat(rows[i].style.top) || 0) - layoutTops[i];
+        const tops = (i: number) => layoutTops[i] + shift(i);
+        const barTops = (i: number) => layoutBarTops[i] + shift(i);
+        const barBottoms = (i: number) => layoutBarBottoms[i] + shift(i);
         const contentWidth: number = this.getContentWidth();
         // pixels in percents of the content width
         const px = (value: number) => contentWidth > 0 ? value * 100 / contentWidth : 0;
@@ -318,18 +351,22 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
         const spacing: number = px(GanttStepsBase.HIERARCHY_LINE_SPACING);
         const round = (v: number) => Math.round(v * 1000) / 1000;
         const percent = (value: string) => value?.endsWith('%') ? parseFloat(value) : NaN;
-        // x is unknown until the step is positioned in percents
-        const left = (row: GanttStepElement) => percent(row.stepLeft);
-        const covers = (row: GanttStepElement, x: number) => left(row) <= x && x <= left(row) + percent(row.stepWidth);
+        // set in pixels while dragged, otherwise from the step's percents; x is unknown until positioned in percents
+        const current = (value: string, stepValue: string) => value.endsWith('px') ? px(parseFloat(value)) : percent(value || stepValue);
+        const left = (row: GanttStepElement) => current(row.style.left, row.stepLeft);
+        const covers = (row: GanttStepElement, x: number) => left(row) <= x && x <= left(row) + current(row.style.width, row.stepWidth);
         /* A parent with its vertical line (x, top to bottom) and the indexes of its child rows. */
         type Parent = { uid: string, parent: Parent, x: number, top: number, bottom: number, children: Array<number> };
         const parents: Array<Parent> = [];
         const open: Array<Parent> = [];
-        rows.forEach((row, i) => {
-            if (hidden.has(row)) {
-                return;
+        // index of the row above each row, among the given ones
+        const previous: Map<number, number> = new Map();
+        indexes.forEach((i, n) => {
+            const row: GanttStepElement = rows[i];
+            if (n > 0) {
+                previous.set(i, indexes[n - 1]);
             }
-            const parentUid: string = row.parentUid || null;
+            const parentUid: string = (i === draggedStep ? draggedStepParentUid : row.parentUid) || null;
             while (open.length > 0 && open[open.length - 1].uid !== parentUid) {
                 open.pop();
             }
@@ -337,16 +374,20 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
             const parent: Parent = open[open.length - 1];
             if (parent && !isNaN(parent.x) && !isNaN(x)) {
                 parent.children.push(i);
-                parent.bottom = tops[i] + heights[i] / 2;
+                // a step dragged above its parent (without liveRowReordering) is reached upwards
+                const middle: number = tops(i) + heights[i] / 2;
+                parent.top = Math.min(parent.top, middle);
+                parent.bottom = Math.max(parent.bottom, middle);
             }
             if (row.uid) {
-                const node: Parent = { uid: row.uid, parent, x, top: barBottoms[i], bottom: barBottoms[i], children: [] };
+                const node: Parent = { uid: row.uid, parent, x, top: barBottoms(i), bottom: barBottoms(i), children: [] };
                 parents.push(node);
                 open.push(node);
             }
         });
         let lines: string = '';
         let dots: string = '';
+        let draggedStepDots: string = '';
         // ancestors first: a line overlapping an ancestor's line is moved next to it, on the right
         parents.filter(parent => parent.children.length > 0).forEach(parent => {
             let moved: boolean = true;
@@ -366,17 +407,23 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
             }
             parent.children.forEach(i => {
                 const childX: number = round(left(rows[i]));
-                const middle: number = tops[i] + heights[i] / 2;
+                const middle: number = tops(i) + heights[i] / 2;
                 if (childX !== x) {
                     // to the left for a child starting before the line, partly behind the child
                     lines += `M${x} ${middle}H${childX}`;
                 }
-                if (i > 0 && covers(rows[i], x + inset) && covers(rows[i - 1], x + inset)
-                    && barTops[i] - barBottoms[i - 1] < GanttStepsBase.HIERARCHY_LINE_MIN_VISIBLE) {
-                    dots += `M${x} ${barTops[i]}h0`;
+                const above: number = previous.get(i);
+                // right below the bar above: a dragged step may be anywhere
+                if (above !== undefined && covers(rows[i], x + inset) && covers(rows[above], x + inset)
+                    && Math.abs(barTops(i) - barBottoms(above)) < GanttStepsBase.HIERARCHY_LINE_MIN_VISIBLE) {
+                    if (i === draggedStep) {
+                        draggedStepDots += `M${x} ${barTops(i)}h0`;
+                    } else {
+                        dots += `M${x} ${barTops(i)}h0`;
+                    }
                 }
             });
         });
-        return { lines, dots };
+        return { lines, dots, draggedStepDots };
     }
 }

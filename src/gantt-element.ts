@@ -130,7 +130,6 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
         --gantt-current-time-color: #e53935;
         --gantt-new-parent-color: rgba(25, 118, 210, 0.22);
         --gantt-new-parent-range-color: rgba(25, 118, 210, 0.07);
-        --gantt-sibling-color: rgba(255, 160, 0, 0.18);
         --gantt-moving-branch-color: #1976d2;
         --gantt-moving-branch-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
         --gantt-hierarchy-line-color: #9e9e9e;
@@ -192,9 +191,6 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
       #new-parent-range {
         background: var(--gantt-new-parent-range-color);
       }
-      .sibling-row {
-        background: var(--gantt-sibling-color);
-      }
 
       /*
        * Lines from parent steps to their child rows (hierarchyLinesVisible),
@@ -203,7 +199,9 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
        * lines start inside the parent's bar and end under the child's.
        */
       #hierarchy-lines,
-      #hierarchy-dots {
+      #hierarchy-dots,
+      #dragged-hierarchy-lines,
+      #dragged-hierarchy-dots {
         position: absolute;
         top: 0;
         left: 0;
@@ -215,14 +213,23 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
       #hierarchy-dots {
         z-index: 1;
       }
-      #hierarchy-dots path {
+      /* Lines of a dragged branch: over the other rows and the branch's outline, under the branch's steps. */
+      #dragged-hierarchy-lines {
+        z-index: 2;
+      }
+      #dragged-hierarchy-dots {
+        z-index: 3;
+      }
+      #hierarchy-dots path,
+      #dragged-hierarchy-dots path {
         fill: none;
         stroke: var(--gantt-hierarchy-line-color);
         stroke-width: 5px;
         stroke-linecap: round;
         vector-effect: non-scaling-stroke;
       }
-      #hierarchy-lines path {
+      #hierarchy-lines path,
+      #dragged-hierarchy-lines path {
         fill: none;
         stroke: var(--gantt-hierarchy-line-color);
         stroke-width: var(--gantt-hierarchy-line-width);
@@ -278,11 +285,12 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
         <div id="content">
           <div id="new-parent-row" class="new-parent" style="display: none;"></div>
           <div id="new-parent-range" class="new-parent" style="display: none;"></div>
-          <div id="sibling-rows"></div>
           <svg id="hierarchy-lines" preserveAspectRatio="none" style="display: none;"><path></path></svg>
           <div id="moving-branch" style="display: none;"></div>
+          <svg id="dragged-hierarchy-lines" preserveAspectRatio="none" style="display: none;"><path></path></svg>
           <slot @slotchange=${this.handleSlotchange}></slot>
           <svg id="hierarchy-dots" preserveAspectRatio="none" style="display: none;"><path></path></svg>
+          <svg id="dragged-hierarchy-dots" preserveAspectRatio="none" style="display: none;"><path></path></svg>
           <div id="current-time" style="display: none;"></div>
         </div>
       </div>

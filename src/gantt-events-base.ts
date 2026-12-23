@@ -98,7 +98,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   private liveRowOrder: Array<GanttStepElement> = null;
   /* With liveRowReordering, uid of the parent the step gets on drop, null for a top-level step. */
   private liveNewParentUid: string = null;
-  /* True after the captured step has been moved or resized: its hierarchy lines (and its branch's) are hidden until the drop. */
+  /* True after the captured step has been moved or resized: the hierarchy lines are redrawn while dragging. */
   private draggedSinceCapture: boolean = false;
   /* Dates of the step being moved or resized with snapToResolution, null without snapping. */
   private snappedStart: Date;
@@ -123,8 +123,6 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   private newParentRowElement: HTMLDivElement;
   @query('#new-parent-range')
   private newParentRangeElement: HTMLDivElement;
-  @query('#sibling-rows')
-  private siblingRowsElement: HTMLDivElement;
   // outline of the dragged branch
   @query('#moving-branch')
   private movingBranchElement: HTMLDivElement;
@@ -369,7 +367,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     const deltay: number = GanttUtil.getPageY(event, this._container) - this.capturePoint[1];
 
     if (this._eventTargetStep.resizing) {
-      this.hideHierarchyLinesWhileDragging();
+      this.updateHierarchyLinesWhileDragging();
       if (this.resizingFromLeft) {
         this.updateStepResizingLeft(this._eventTargetStep, deltax);
       } else {
@@ -379,7 +377,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       return true;
 
     } else if (this._eventTargetStep.moving) {
-      this.hideHierarchyLinesWhileDragging();
+      this.updateHierarchyLinesWhileDragging();
       if(this.movableSteps) {
         this.moveStepHorizontally(this._eventTargetStep, deltax);
         this.updateMoveElementFor(this._eventTargetStep);
@@ -569,19 +567,27 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     return branch;
   }
 
-  private hideHierarchyLinesWhileDragging() {
-    if (!this.draggedSinceCapture) {
-      this.draggedSinceCapture = true;
-      this._requestHierarchyLinesUpdate();
-    }
+  private updateHierarchyLinesWhileDragging() {
+    this.draggedSinceCapture = true;
+    this._requestHierarchyLinesUpdate();
   }
 
-  protected getRowsHiddenFromHierarchyLines(): Set<GanttStepElement> {
+  /* A step dragged to other rows, with its branch. */
+  protected getDraggedHierarchyRows(): Array<GanttStepElement> {
     const step: GanttStepElement = this._eventTargetStep;
-    if (!this.draggedSinceCapture || !step || step.substep) {
-      return super.getRowsHiddenFromHierarchyLines();
+    if (!this.draggedSinceCapture || !step || step.substep || !step.moving || !this.movableStepsBetweenRows) {
+      return super.getDraggedHierarchyRows();
     }
-    return new Set([step, ...this.movingBranch]);
+    return [step, ...this.movingBranch];
+  }
+
+  /* The parent decided while dragging with liveRowReordering, otherwise the current one. */
+  protected getDraggedHierarchyParentUid(): string {
+    const step: GanttStepElement = this.getDraggedHierarchyRows()[0];
+    if (!step) {
+      return super.getDraggedHierarchyParentUid();
+    }
+    return this.liveRowReordering ? this.liveNewParentUid : (step.parentUid || null);
   }
 
   private clearEventCapturePoint() {
@@ -1040,12 +1046,9 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   /*
    * When the dragged step would get a new parent, highlights the parent's row
    * and the rows from it to the end of the dragged branch, and labels the step
-   * (newParent): "child", or "root" for a top-level step. The rows of the
-   * step's siblings under its new or current parent are highlighted too,
-   * except among the top-level steps.
+   * (newParent): "child", or "root" for a top-level step.
    */
   private showNewParentIndicator(step: GanttStepElement, order: Array<GanttStepElement>) {
-    this.showSiblingRows(step, order);
     if (this.liveNewParentUid === (step.parentUid || null)) {
       this.hideNewParentRows();
       return;
@@ -1069,32 +1072,8 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     this.newParentRangeElement.style.height = Math.max(0, rangeBottom - parentBottom) + 'px';
   }
 
-  /* Highlights the rows of the other children of the dragged step's parent after the drop. */
-  private showSiblingRows(step: GanttStepElement, order: Array<GanttStepElement>) {
-    const parentUid: string = this.liveNewParentUid;
-    const moved: Array<GanttStepElement> = [step, ...this.movingBranch];
-    const siblings: Array<GanttStepElement> = parentUid
-      ? order.filter(row => row.parentUid === parentUid && !moved.includes(row))
-      : [];
-    const container: HTMLDivElement = this.siblingRowsElement;
-    while (container.children.length > siblings.length) {
-      container.lastElementChild.remove();
-    }
-    siblings.forEach((sibling, i) => {
-      let el = container.children[i] as HTMLDivElement;
-      if (!el) {
-        el = document.createElement('div');
-        el.className = 'new-parent sibling-row';
-        container.appendChild(el);
-      }
-      el.style.top = (parseInt(sibling.style.top, 10) || 0) + 'px';
-      el.style.height = getElementHeightWithMargin(sibling) + 'px';
-    });
-  }
-
   private hideNewParentIndicator() {
     this.hideNewParentRows();
-    this.siblingRowsElement?.replaceChildren();
   }
 
   private hideNewParentRows() {
