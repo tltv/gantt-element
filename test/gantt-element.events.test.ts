@@ -685,8 +685,6 @@ describe('move a branch between rows', () => {
       const el = gantt.shadowRoot!.getElementById(id)!;
       return el.style.display === 'none' ? null : [el.style.top, el.style.height];
     };
-    const siblingRows = (gantt: GanttElement) => [...gantt.shadowRoot!.getElementById('sibling-rows')!.children]
-      .map(el => [(el as HTMLElement).style.top, (el as HTMLElement).style.height]);
 
     async function dragAndDrop(gantt: GanttElement, step: GanttStepElement, dy: number) {
       const [x, y] = await dragWithoutDrop(step, 0, dy);
@@ -704,8 +702,6 @@ describe('move a branch between rows', () => {
       expect(b.getAttribute('new-parent')).toBe('child');
       expect(indicator(gantt, 'new-parent-row')).toEqual(['0px', '30px']);
       expect(indicator(gantt, 'new-parent-range')).toEqual(['30px', '30px']);
-      // A1 and A2, the new siblings
-      expect(siblingRows(gantt)).toEqual([['60px', '30px'], ['90px', '30px']]);
       const [x, y] = center(b);
       mouse('mouseup', x, y, { target: b });
       await waitForGantt(gantt);
@@ -716,7 +712,6 @@ describe('move a branch between rows', () => {
       expect(b.hasAttribute('new-parent')).toBe(false);
       expect(indicator(gantt, 'new-parent-row')).toBeNull();
       expect(indicator(gantt, 'new-parent-range')).toBeNull();
-      expect(siblingRows(gantt)).toEqual([]);
     });
 
     test('a step dragged after the last child of a parent becomes its sibling', async () => {
@@ -742,8 +737,6 @@ describe('move a branch between rows', () => {
       expect(a1.getAttribute('new-parent')).toBe('root');
       expect(a2.hasAttribute('new-parent')).toBe(false);
       expect(indicator(gantt, 'new-parent-row')).toBeNull();
-      // top-level siblings are not highlighted
-      expect(siblingRows(gantt)).toEqual([]);
       const [x, y] = center(a1);
       mouse('mouseup', x, y, { target: a1 });
       await waitForGantt(gantt);
@@ -754,29 +747,25 @@ describe('move a branch between rows', () => {
       expect(a2.parentUid).toBe('a1');
     });
 
-    test('reordered among its siblings, a step keeps its parent and its siblings are highlighted', async () => {
+    test('reordered among its siblings, a step keeps its parent', async () => {
       const gantt = await fixture(liveProps, siblings);
       const moves = collect<StepEventDetail & { newParentUid: string }>(gantt, 'ganttStepMove');
       const a2 = rowSteps(gantt)[2];
       await dragWithoutDrop(a2, 0, -30);
       expect(a2.hasAttribute('new-parent')).toBe(false);
       expect(indicator(gantt, 'new-parent-row')).toBeNull();
-      // A1, moved below A2
-      expect(siblingRows(gantt)).toEqual([['60px', '30px']]);
       const [x, y] = center(a2);
       mouse('mouseup', x, y, { target: a2 });
       await expect.poll(() => moves.length).toBe(1);
       expectDetail(moves[0], { uid: 'a2', newUid: 'a1', newParentUid: 'a' });
-      expect(siblingRows(gantt)).toEqual([]);
     });
 
-    test('reordered among top-level steps, no siblings are highlighted', async () => {
+    test('reordered among top-level steps, a step stays top-level', async () => {
       const gantt = await fixture(liveProps, siblings);
       const [a, a1, a2, b, c] = rowSteps(gantt);
       await dragWithoutDrop(a, 0, 30);
       expect(tops(b, a, a1, a2, c)).toEqual(['0px', '30px', '60px', '90px', '120px']);
       expect(a.hasAttribute('new-parent')).toBe(false);
-      expect(siblingRows(gantt)).toEqual([]);
     });
 
     test('a step left in its row keeps its parent', async () => {

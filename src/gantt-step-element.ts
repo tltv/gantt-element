@@ -170,10 +170,18 @@ export class GanttStepElement extends GanttSubStepsBase {
         if (changedProperties.has('position')) {
             this.initUidByPosition();
         }
+        if ((changedProperties.has('parentUid') || changedProperties.has('uid')) && !this.substep) {
+            this.requestGanttHierarchyLinesUpdate();
+        }
         if (changedProperties.has('moving') && this.substep) {
             this.owner.classList.toggle('sub-step-moving', !!this.moving);
         }
         super.update(changedProperties);
+    }
+
+    /* The gantt may not be upgraded yet; it draws the lines after its first layout anyway. */
+    private requestGanttHierarchyLinesUpdate() {
+        (<GanttElement>this.parentElement)?._requestHierarchyLinesUpdate?.();
     }
 
     private initUidByPosition() {
@@ -215,6 +223,7 @@ export class GanttStepElement extends GanttSubStepsBase {
                     this.stepLeft = timeline.getLeftPositionPercentageStringForDate(this.start, gantt.getContentWidth());
                     this._substeps.forEach(substep => substep.refresh());
                     this.updateLeft();
+                    gantt._requestHierarchyLinesUpdate();
                 }
             }));
     }
@@ -237,6 +246,8 @@ export class GanttStepElement extends GanttSubStepsBase {
                     }
                     this._substeps.forEach(substep => substep.refresh());
                     this.updateWidth();
+                    // the width decides which lines the step covers
+                    gantt._requestHierarchyLinesUpdate();
                 }
                 
             }));

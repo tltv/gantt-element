@@ -69,6 +69,7 @@ Attributes and properties:
 | `movablestepsbetweenrows` | `movableStepsBetweenRows` | Steps can be moved to another row (default). |
 | `snaptoresolution` | `snapToResolution` | Moved and resized steps snap to the start of the nearest hour, day (midnight), week (`firstDayOfWeek`), month or year, depending on the resolution (default `false`). |
 | `liverowreordering` | `liveRowReordering` | While a step is dragged to another row, the other rows make room for it, showing the order after the drop (default `false`). The step's new parent (see the step's `parentUid`) is decided by the rows around it and shown while dragging, see below. |
+| `hierarchylinesvisible` | `hierarchyLinesVisible` | Show the tree of steps (see the step's `parentUid`) with lines from each parent step to its child rows right below it (default `false`). A dot marks where a line enters a step when the step above covers it. |
 | `snapoffset` | `snapOffset` | Shifts the snapping points by an ISO 8601 duration of wall-clock time, e.g. `PT8H` snaps to 08:00 in the `Day` resolution and `-P1D` to the last day of the month in `Month`. Weeks, days, hours, minutes and seconds are supported. |
 | | `snapFunction` | Custom snapping: `(date, context) => Date` returns the date a moved or resized step edge snaps to. `context`: `{ resolution, zone, firstDayOfWeek, edge, snap }`; `edge` is `'start'` or `'end'`, `snap(date)` is the default snapping. |
 | `alwaysshowhorizontalscrollbar` | `alwaysShowHorizontalScrollbar` | Always show the horizontal scroll bar of the content, e.g. to keep the rows aligned with a grid next to the gantt that shows one. |
@@ -115,9 +116,11 @@ CSS custom properties:
 | `--gantt-element-height` | `auto` | Height of the gantt. With a fixed height the content scrolls vertically. |
 | `--grid-line-color` | `#eee` | Color of the background grid lines. |
 | `--gantt-current-time-color` | `#e53935` | Color of the current time line. |
+| `--gantt-hierarchy-line-color` | `#8c8c8c` | Color of the lines from parent steps to their child rows (`hierarchyLinesVisible`). Dots take the color of their line. |
+| `--gantt-hierarchy-line-color-2` ... `-5` | `#d96f1e`, `#2f86d6`, `#4c9f38`, `#9a6ad6` | Colors of the lines moved next to another line in the same column, to tell them apart. Each move takes the next color, after the fifth the first one again. The defaults work on light and dark backgrounds. |
+| `--gantt-hierarchy-line-width` | `1px` | Width of the hierarchy lines. |
 | `--gantt-new-parent-color` | `rgba(25, 118, 210, 0.22)` | With `liveRowReordering`, highlight of the new parent's row while a step is dragged. |
 | `--gantt-new-parent-range-color` | `rgba(25, 118, 210, 0.07)` | Highlight of the rows from the new parent to the end of the dragged branch. |
-| `--gantt-sibling-color` | `rgba(255, 160, 0, 0.18)` | With `liveRowReordering`, highlight of the rows of the dragged step's siblings under its new or current parent (not for top-level steps). |
 | `--gantt-moving-branch-color` | `#1976d2` | Outline of a dragged step's branch: the step and its child rows (see the step's `parentUid`). |
 | `--gantt-moving-branch-shadow` | `0 2px 8px rgba(0, 0, 0, 0.2)` | Shadow of the dragged branch's outline, `none` for no shadow. |
 | `--gantt-new-parent-label-color` | `#1976d2` | Background of the label next to the dragged step: `↳` child of the highlighted row, `⇤` top level. |
