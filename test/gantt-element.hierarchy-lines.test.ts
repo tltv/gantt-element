@@ -5,7 +5,7 @@
  * With width 1200 and 30 days, one day is exactly 40px and a row is 30px.
  */
 import { describe, expect, test } from 'vitest';
-import { APRIL_2020, Resolution, center, content, drag, fixture, frames, mouse, rowSteps, shadow } from './fixture';
+import { APRIL_2020, Resolution, center, content, drag, fixture, frames, mouse, rowSteps, shadow, waitForGantt } from './fixture';
 import type { GanttElement, GanttStepElement } from './fixture';
 
 const DAY_PX = 40;
@@ -200,6 +200,19 @@ describe('hierarchy lines', () => {
       expect(alternate(gantt)).toEqual([]);
     });
 
+    test('keep their spacing in pixels when the gantt is resized', async () => {
+      const gantt = await fixture(props, [
+        step('a', '', '05', '10'), step('a1', 'a', '05', '08'), step('a1a', 'a1', '06', '08'), step('a2', 'a', '06', '08'),
+      ]);
+      const [a] = rowSteps(gantt);
+      expect(segments(gantt)).toContain(`M${next(gantt, x(a))} 60V75`);
+      (gantt.parentElement as HTMLElement).style.width = '600px';
+      await waitForGantt(gantt);
+      await expect.poll(() => content(gantt).getBoundingClientRect().width).toBeCloseTo(600, 0);
+      await frames(2);
+      expect(segments(gantt)).toContain(`M${next(gantt, x(a))} 60V75`);
+    });
+
     test('are not moved with a visible gap between them', async () => {
       const gantt = await fixture(props, [
         step('p', '', '05', '10'), step('p1', 'p', '05', '08'),
@@ -241,6 +254,15 @@ describe('hierarchy lines', () => {
       expect(getComputedStyle(svg).pointerEvents).toBe('none');
     });
 
+    test('follow changes of the end of a step', async () => {
+      const gantt = await fixture(props, [step('a', '', '05', '10'), step('a1', 'a', '05', '08')]);
+      const [a] = rowSteps(gantt);
+      expect(dots(gantt)).toEqual([dot(a, 30)]);
+      // 3 hours (5px): A ends before its line, 8px inside it, which is then seen between the bars
+      a.end = new Date(a.start.getTime() + 3 * 3600 * 1000);
+      await expect.poll(() => dots(gantt)).toEqual([]);
+    });
+
     test('are not drawn when the line is seen between the bars', async () => {
       const margin = 'margin: 3px 0';
       const gantt = await fixture(props, [step('a', '', '05', '10', margin), step('a1', 'a', '05', '08', margin)]);
@@ -248,6 +270,23 @@ describe('hierarchy lines', () => {
       // from A's bottom (3 + 30) to the middle of A1's row (36 + 18)
       expect(segments(gantt)).toEqual([rail(a, 33, 54)]);
       expect(dots(gantt)).toEqual([]);
+    });
+
+    test('are drawn below a dragged branch, under its last row', async () => {
+      const gantt = await fixture({ ...props, liveRowReordering: true }, [
+        step('p', '', '05', '10'), step('s', 'p', '05', '10'), step('s1', 's', '05', '10'), step('n', 'p', '05', '10'),
+      ]);
+      const [p, s] = rowSteps(gantt);
+      expect(dots(gantt)).toContain(dot(p, 90));
+      const [cx, cy] = center(s);
+      mouse('mousedown', cx, cy, { target: s });
+      await frames(3);
+      mouse('mousemove', cx + DAY_PX, cy, { target: s });
+      await frames(2);
+      // P's line enters N right below S1
+      expect(dots(gantt)).toContain(dot(p, 90));
+      mouse('mouseup', cx + DAY_PX, cy, { target: s });
+      await frames(3);
     });
 
     test('of the dragged branch are drawn with it while dragging', async () => {

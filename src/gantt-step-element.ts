@@ -246,6 +246,8 @@ export class GanttStepElement extends GanttSubStepsBase {
                     }
                     this._substeps.forEach(substep => substep.refresh());
                     this.updateWidth();
+                    // the width decides which lines the step covers
+                    gantt._requestHierarchyLinesUpdate();
                 }
                 
             }));

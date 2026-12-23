@@ -508,7 +508,12 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
     }
     this._container.style.paddingRight = overlay && overflowingHorizontally && verticalGutter > 0 ? `${verticalGutter}px` : '';
     this._container.style.paddingBottom = overlay && horizontalGutter > 0 ? `${horizontalGutter}px` : '';
-    this.getContent().style.width = ElementUtil.getWidth(timeline) + "px";
+    const contentWidth = ElementUtil.getWidth(timeline) + "px";
+    if (this.getContent().style.width !== contentWidth) {
+      this.getContent().style.width = contentWidth;
+      // the hierarchy lines' pixel sizes are drawn in percents of the content width
+      this._requestHierarchyLinesUpdate();
+    }
     this._horizontalScrollbarHeight = horizontalGutter;
     this.fireLayoutChange();
   }
