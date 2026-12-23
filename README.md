@@ -117,6 +117,7 @@ CSS custom properties:
 | `--grid-line-color` | `#eee` | Color of the background grid lines. |
 | `--gantt-current-time-color` | `#e53935` | Color of the current time line. |
 | `--gantt-hierarchy-line-color` | `#9e9e9e` | Color of the lines from parent steps to their child rows (`hierarchyLinesVisible`) and of their dots. |
+| `--gantt-hierarchy-line-alternate-color` | `#7e96b3` | Color of the lines moved next to another line in the same column, to tell them apart. |
 | `--gantt-hierarchy-line-width` | `1px` | Width of those lines. |
 | `--gantt-new-parent-color` | `rgba(25, 118, 210, 0.22)` | With `liveRowReordering`, highlight of the new parent's row while a step is dragged. |
 | `--gantt-new-parent-range-color` | `rgba(25, 118, 210, 0.07)` | Highlight of the rows from the new parent to the end of the dragged branch. |

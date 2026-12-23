@@ -35,6 +35,7 @@ export type { GanttSnapContext, GanttSnapFunction } from './util/snap.js';
  * @cssprop [--grid-line-color=#eee] - Color of the background grid lines.
  * @cssprop [--gantt-current-time-color=#e53935] - Color of the current time line (`currentTimeVisible`).
  * @cssprop [--gantt-hierarchy-line-color=#9e9e9e] - Color of the lines from parent steps to their child rows (`hierarchyLinesVisible`), and of the dots where the lines enter steps hidden.
+ * @cssprop [--gantt-hierarchy-line-alternate-color=#7e96b3] - Color of the lines moved next to another line in the same column, to tell them apart.
  * @cssprop [--gantt-hierarchy-line-width=1px] - Width of those lines.
  */
 @customElement('gantt-element')
@@ -133,6 +134,7 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
         --gantt-moving-branch-color: #1976d2;
         --gantt-moving-branch-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
         --gantt-hierarchy-line-color: #9e9e9e;
+        --gantt-hierarchy-line-alternate-color: #7e96b3;
         --gantt-hierarchy-line-width: 1px;
 
         width: var(--gantt-element-width);
@@ -236,6 +238,13 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
         vector-effect: non-scaling-stroke;
         shape-rendering: crispEdges;
       }
+      /* Lines moved next to another line in the same column, and their dots. */
+      #hierarchy-lines path.alternate,
+      #hierarchy-dots path.alternate,
+      #dragged-hierarchy-lines path.alternate,
+      #dragged-hierarchy-dots path.alternate {
+        stroke: var(--gantt-hierarchy-line-alternate-color);
+      }
 
       /* Outline of a dragged step with its child rows, over the other rows' steps, under the branch's. */
       #moving-branch {
@@ -285,12 +294,12 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
         <div id="content">
           <div id="new-parent-row" class="new-parent" style="display: none;"></div>
           <div id="new-parent-range" class="new-parent" style="display: none;"></div>
-          <svg id="hierarchy-lines" preserveAspectRatio="none" style="display: none;"><path></path></svg>
+          <svg id="hierarchy-lines" preserveAspectRatio="none" style="display: none;"><path></path><path class="alternate"></path></svg>
           <div id="moving-branch" style="display: none;"></div>
-          <svg id="dragged-hierarchy-lines" preserveAspectRatio="none" style="display: none;"><path></path></svg>
+          <svg id="dragged-hierarchy-lines" preserveAspectRatio="none" style="display: none;"><path></path><path class="alternate"></path></svg>
           <slot @slotchange=${this.handleSlotchange}></slot>
-          <svg id="hierarchy-dots" preserveAspectRatio="none" style="display: none;"><path></path></svg>
-          <svg id="dragged-hierarchy-dots" preserveAspectRatio="none" style="display: none;"><path></path></svg>
+          <svg id="hierarchy-dots" preserveAspectRatio="none" style="display: none;"><path></path><path class="alternate"></path></svg>
+          <svg id="dragged-hierarchy-dots" preserveAspectRatio="none" style="display: none;"><path></path><path class="alternate"></path></svg>
           <div id="current-time" style="display: none;"></div>
         </div>
       </div>

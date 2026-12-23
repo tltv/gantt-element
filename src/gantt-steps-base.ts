@@ -53,6 +53,8 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
     private static readonly HIERARCHY_LINE_MIN_VISIBLE = 2;
     /* Pixels between the vertical lines of a step and its ancestor, when they would overlap. */
     private static readonly HIERARCHY_LINE_SPACING = 4;
+    /* Two vertical lines in the same column are told apart only with at least this many pixels of a visible gap between them. */
+    private static readonly HIERARCHY_LINE_MIN_GAP = 8;
 
     protected updated(changedProperties: PropertyValues) {
         super.updated(changedProperties);
@@ -305,12 +307,14 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
             draggedStep, this.getDraggedHierarchyParentUid());
         const branch = this.buildHierarchyPaths(indexes.filter(i => dragged.has(rows[i])));
         const height: number = this._rowLayout.heights.reduce((sum, h) => sum + h, 0);
-        [others.lines, others.dots, branch.lines, branch.dots + others.draggedStepDots].forEach((d, i) => {
+        const draggedDots: Array<string> = branch.dots.map((d, color) => d + others.draggedStepDots[color]);
+        [others.lines, others.dots, branch.lines, draggedDots].forEach((paths, i) => {
             const svg: SVGSVGElement = layers[i];
             svg.setAttribute('viewBox', `0 0 100 ${height || 1}`);
             svg.style.height = height + 'px';
             svg.style.transform = `translateX(${GanttStepsBase.HIERARCHY_LINE_INSET}px)`;
-            svg.firstElementChild.setAttribute('d', d);
+            // a path in the line color, and one in the alternate color
+            paths.forEach((d, color) => svg.children[color].setAttribute('d', d));
             svg.style.removeProperty('display');
         });
     }
@@ -328,8 +332,11 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
      * enters the child. Dots are zero length lines with round caps, as circles
      * would be scaled with the x axis.
      *
-     * The vertical line of a child starting with its parent would overlap the
-     * parent's line: it's moved next to it.
+     * Vertical lines in the same column look like one line when they run past
+     * the same rows (a child starting with its parent), or when one ends above
+     * the other's start with only bars in between (e.g. a parent's line ending
+     * in its last child, whose own line starts below it): the lower one is
+     * moved next to the other.
      *
      * Drawn for the rows with the given indexes in the row layout, at their
      * current positions: rows and steps being dragged are positioned with
@@ -337,7 +344,7 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
      * connected to the given parent, and its dot is returned separately.
      */
     private buildHierarchyPaths(indexes: Array<number>, draggedStep: number = -1, draggedStepParentUid: string = null)
-        : { lines: string, dots: string, draggedStepDots: string } {
+        : { lines: Array<string>, dots: Array<string>, draggedStepDots: Array<string> } {
         const { rows, tops: layoutTops, heights, barTops: layoutBarTops, barBottoms: layoutBarBottoms } = this._rowLayout;
         const shift = (i: number) => (parseFloat(rows[i].style.top) || 0) - layoutTops[i];
         const tops = (i: number) => layoutTops[i] + shift(i);
@@ -356,7 +363,7 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
         const left = (row: GanttStepElement) => current(row.style.left, row.stepLeft);
         const covers = (row: GanttStepElement, x: number) => left(row) <= x && x <= left(row) + current(row.style.width, row.stepWidth);
         /* A parent with its vertical line (x, top to bottom) and the indexes of its child rows. */
-        type Parent = { uid: string, parent: Parent, x: number, top: number, bottom: number, children: Array<number> };
+        type Parent = { uid: string, parent: Parent, x: number, top: number, bottom: number, children: Array<number>, position: number, moves: number };
         const parents: Array<Parent> = [];
         const open: Array<Parent> = [];
         // index of the row above each row, among the given ones
@@ -380,46 +387,86 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
                 parent.bottom = Math.max(parent.bottom, middle);
             }
             if (row.uid) {
-                const node: Parent = { uid: row.uid, parent, x, top: barBottoms(i), bottom: barBottoms(i), children: [] };
+                const node: Parent = { uid: row.uid, parent, x, top: barBottoms(i), bottom: barBottoms(i), children: [], position: n, moves: 0 };
                 parents.push(node);
                 open.push(node);
             }
         });
-        let lines: string = '';
-        let dots: string = '';
-        let draggedStepDots: string = '';
-        // ancestors first: a line overlapping an ancestor's line is moved next to it, on the right
+        // in the line color and the alternate color
+        const lines: Array<string> = ['', ''];
+        const dots: Array<string> = ['', ''];
+        const draggedStepDots: Array<string> = ['', ''];
+        /*
+         * Whether the bars between the given y coordinates hide a vertical line
+         * at x, except for less than the minimum gap. The rows are walked up
+         * from the given position among the given rows.
+         */
+        const hiddenBetween = (x: number, from: number, to: number, position: number): boolean => {
+            let covered: number = 0;
+            for (let n = position; n >= 0; n--) {
+                const i: number = indexes[n];
+                if (barBottoms(i) <= from) {
+                    break;
+                }
+                if (covers(rows[i], x + inset)) {
+                    covered += Math.max(0, Math.min(to, barBottoms(i)) - Math.max(from, barTops(i)));
+                }
+            }
+            return (to - from) - covered < GanttStepsBase.HIERARCHY_LINE_MIN_GAP;
+        };
+        /*
+         * Whether the vertical lines of the parents would look like one: in the
+         * same column, running past the same rows, or one ending above where the
+         * other one starts with only bars in between.
+         */
+        const merged = (parent: Parent, earlier: Parent): boolean => {
+            if (Math.abs(parent.x - earlier.x) >= spacing - 0.0005) {
+                return false;
+            }
+            if (earlier.top < parent.bottom && parent.top < earlier.bottom) {
+                return true;
+            }
+            return earlier.bottom <= parent.top && hiddenBetween(parent.x, earlier.bottom, parent.top, parent.position);
+        };
+        /*
+         * From the top: a line that would look like the same line as one above
+         * it is moved next to it, on the right. The lines moved an odd number of
+         * times are drawn in the alternate color, so that the next columns differ.
+         */
+        const placed: Array<Parent> = [];
         parents.filter(parent => parent.children.length > 0).forEach(parent => {
             let moved: boolean = true;
             while (moved) {
                 moved = false;
-                for (let ancestor = parent.parent; ancestor; ancestor = ancestor.parent) {
-                    if (ancestor.children.length > 0 && ancestor.top < parent.bottom && parent.top < ancestor.bottom
-                        && Math.abs(parent.x - ancestor.x) < spacing - 0.0005) {
-                        parent.x = round(ancestor.x + spacing);
+                for (const earlier of placed) {
+                    if (merged(parent, earlier)) {
+                        parent.x = round(earlier.x + spacing);
+                        parent.moves = earlier.moves + 1;
                         moved = true;
                     }
                 }
             }
+            placed.push(parent);
             const x: number = parent.x;
+            const color: number = parent.moves % 2;
             if (parent.bottom > parent.top) {
-                lines += `M${x} ${parent.top}V${parent.bottom}`;
+                lines[color] += `M${x} ${parent.top}V${parent.bottom}`;
             }
             parent.children.forEach(i => {
                 const childX: number = round(left(rows[i]));
                 const middle: number = tops(i) + heights[i] / 2;
                 if (childX !== x) {
                     // to the left for a child starting before the line, partly behind the child
-                    lines += `M${x} ${middle}H${childX}`;
+                    lines[color] += `M${x} ${middle}H${childX}`;
                 }
                 const above: number = previous.get(i);
                 // right below the bar above: a dragged step may be anywhere
                 if (above !== undefined && covers(rows[i], x + inset) && covers(rows[above], x + inset)
                     && Math.abs(barTops(i) - barBottoms(above)) < GanttStepsBase.HIERARCHY_LINE_MIN_VISIBLE) {
                     if (i === draggedStep) {
-                        draggedStepDots += `M${x} ${barTops(i)}h0`;
+                        draggedStepDots[color] += `M${x} ${barTops(i)}h0`;
                     } else {
-                        dots += `M${x} ${barTops(i)}h0`;
+                        dots[color] += `M${x} ${barTops(i)}h0`;
                     }
                 }
             });
