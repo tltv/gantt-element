@@ -271,6 +271,18 @@ describe('hierarchy lines', () => {
       expect(getComputedStyle(svg).pointerEvents).toBe('none');
     });
 
+    test('mark a child the line goes on past', async () => {
+      const gantt = await fixture(props, [
+        step('p', '', '06', '10'),
+        step('p1', 'p', '07', '10'),
+        step('p2', 'p', '04', '08'), // covers the line, which goes on to P3: seen entering it, but marked
+        step('p3', 'p', '07', '10'),
+        step('p4', 'p', '04', '08'), // the line ends in it
+      ]);
+      const [p] = rowSteps(gantt);
+      expect(dots(gantt)).toEqual([dot(p, 60)]);
+    });
+
     test('follow changes of the end of a step', async () => {
       const gantt = await fixture(props, [step('a', '', '05', '10'), step('a1', 'a', '05', '08')]);
       const [a] = rowSteps(gantt);
