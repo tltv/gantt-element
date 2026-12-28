@@ -102,12 +102,22 @@ Events (dates are wall times `yyyy-MM-ddTHH:mm:ss` in the gantt's time zone):
 
 | Event | `detail` |
 | --- | --- |
-| `ganttStepClick` | `{ uid, start, end, index, rowUid, date, step, event }` for a clicked or tapped step or sub-step. `index` and `rowUid`: its row (for a sub-step, the owner step's). `date`: date of the clicked point. |
-| `ganttBackgroundClick` | `{ index, rowUid, date, event }`: row index and uid of the row's step (`null` below the rows), and date of the clicked point. |
+| `ganttStepClick` | `{ uid, start, end, index, rowUid, date, clickCount, step, event }` for a clicked or tapped step or sub-step. `index` and `rowUid`: its row (for a sub-step, the owner step's). `date`: date of the clicked point. `clickCount`: see below. |
+| `ganttBackgroundClick` | `{ index, rowUid, date, clickCount, event }`: row index and uid of the row's step (`null` below the rows), and date of the clicked point. `clickCount`: see below. |
 | `ganttStepMove` | `{ uid, newUid, newParentUid, start, end, step, event }`; `newUid` is the step whose row the step was moved to. `newParentUid` is the step's new parent (`null` for a top-level step), only with `liveRowReordering`. |
 | `ganttStepResize` | `{ uid, start, end, step, event }`. |
 | `gantt-element-ready` | After the first render. |
 | `gantt-element-layout-change` | `{ timelineHeight, horizontalScrollbarHeight }` after the first layout and when either changes, e.g. with the resolution. Use it to align a panel next to the gantt. |
+
+A double click fires the click event twice, with `clickCount` 1 and then 2. Taps always have `clickCount` 1.
+
+```js
+gantt.addEventListener('ganttStepClick', (event) => {
+  if (event.detail.clickCount === 2) {
+    openEditor(event.detail.uid);
+  }
+});
+```
 
 CSS custom properties:
 

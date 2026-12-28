@@ -12,6 +12,7 @@ project follows [Semantic Versioning](https://semver.org/).
   context menu.
 - `index`, `rowUid` and `date` in `ganttStepClick` details, `rowUid` in
   `ganttBackgroundClick` details.
+- `clickCount` in click event details, `2` for a double click.
 
 ### Fixed
 

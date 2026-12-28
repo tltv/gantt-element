@@ -143,7 +143,7 @@
         console.log(`Gantt clicked at index: ${event.detail.index}  date: ${event.detail.date}`);
       });
       document.getElementById("gantt").addEventListener("ganttStepClick", function(event) {
-        console.log(`Step ${event.detail.uid} clicked`);
+        console.log(`Step ${event.detail.uid} ${event.detail.clickCount === 2 ? 'double-clicked' : 'clicked'}`);
       });
       document.getElementById("gantt").addEventListener("ganttStepMove", function(event) {
         console.log("Received ganttStepMove event");
