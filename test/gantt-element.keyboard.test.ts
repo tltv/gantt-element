@@ -12,6 +12,7 @@ import type { GanttElement, StepSpec } from './fixture';
 
 const ZONE = 'Europe/Helsinki';
 const props = { ...APRIL_2020, resolution: Resolution.Day, zone: ZONE };
+const snapped = { ...props, snapToResolution: true };
 const steps: StepSpec[] = [
   { attrs: { uid: 'a', caption: 'A', start: '2020-04-05T10:00:00', end: '2020-04-10T10:00:00' } },
   {
@@ -193,7 +194,7 @@ test('Space clicks the content, row or step', async () => {
 });
 
 describe('move mode', () => {
-  test('moves by a day keeping the time, fires one event on Enter', async () => {
+  test('moves by 5 pixels without snapping, fires one event on Enter', async () => {
     const gantt = await fixture(props, steps);
     const moves = collect(gantt, 'ganttStepMove');
     const step = rowSteps(gantt)[0];
@@ -201,12 +202,12 @@ describe('move mode', () => {
     expect(step.moving).toBe(true);
     const left = step.getBoundingClientRect().left;
     await press('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowLeft}');
-    expect(step.getBoundingClientRect().left).toBeCloseTo(left + 80, 0);
+    expect(step.getBoundingClientRect().left).toBeCloseTo(left + 10, 0);
     expect(moves).toEqual([]);
     await press('{Enter}');
-    expect(moves).toMatchObject([{ uid: 'a', newUid: 'a', start: '2020-04-07T10:00:00', end: '2020-04-12T10:00:00' }]);
+    expect(moves).toMatchObject([{ uid: 'a', newUid: 'a', start: '2020-04-05T16:00:00', end: '2020-04-10T16:00:00' }]);
     expect(step.moving).toBe(false);
-    expect(step.getBoundingClientRect().left).toBeCloseTo(left + 80, 0);
+    expect(step.getBoundingClientRect().left).toBeCloseTo(left + 10, 0);
     expect(focused(gantt)).toBe('a');
   });
 
@@ -231,7 +232,7 @@ describe('move mode', () => {
   });
 
   test('stops at the ends of the timeline', async () => {
-    const gantt = await fixture(props, [{ attrs: { uid: 'x', start: '2020-04-02T00:00:00', end: '2020-04-29T00:00:00' } }]);
+    const gantt = await fixture(snapped, [{ attrs: { uid: 'x', start: '2020-04-02T00:00:00', end: '2020-04-29T00:00:00' } }]);
     const moves = collect(gantt, 'ganttStepMove');
     await focusStep(gantt, 0, true);
     await press('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{Enter}');
@@ -239,7 +240,7 @@ describe('move mode', () => {
   });
 
   test('Shift moves the start and Ctrl the end', async () => {
-    const gantt = await fixture(props, steps);
+    const gantt = await fixture(snapped, steps);
     const moves = collect(gantt, 'ganttStepMove');
     const resizes = collect(gantt, 'ganttStepResize');
     await focusStep(gantt, 2, true);
@@ -252,7 +253,7 @@ describe('move mode', () => {
   });
 
   test('resized and moved to another row fires both events', async () => {
-    const gantt = await fixture(props, steps);
+    const gantt = await fixture(snapped, steps);
     const moves = collect(gantt, 'ganttStepMove');
     const resizes = collect(gantt, 'ganttStepResize');
     await focusStep(gantt, 2, true);
@@ -306,7 +307,7 @@ describe('move mode', () => {
   });
 
   test('sub-step is moved to another row by the handler', async () => {
-    const gantt = await fixture(props, steps);
+    const gantt = await fixture(snapped, steps);
     const step = allSteps(gantt).find((s) => s.uid === 'b1')!;
     const moves = collect(gantt, 'ganttStepMove');
     await focusStep(gantt, 1);
@@ -381,21 +382,27 @@ describe('move mode', () => {
     expect(moves).toEqual([]);
   });
 
-  test('month steps back return to the original dates', async () => {
-    const gantt = await fixture({ start: '2020-01-01', end: '2020-12-31', resolution: Resolution.Month, zone: ZONE }, [
-      { attrs: { uid: 'x', start: '2020-01-31T00:00:00', end: '2020-03-31T00:00:00' } },
-    ]);
-    const moves = collect(gantt, 'ganttStepMove');
-    const resizes = collect(gantt, 'ganttStepResize');
+  test('moved and resized back without snapping returns to the original dates', async () => {
+    const gantt = await fixture(props, steps, { width: 1234 });
+    const events = ['ganttStepMove', 'ganttStepResize'].map((type) => collect(gantt, type));
     await focusStep(gantt, 0, true);
-    await press('{ArrowRight}{ArrowLeft}{Control>}{ArrowRight}{ArrowLeft}{/Control}{Enter}');
-    expect([moves, resizes]).toEqual([[], []]);
-    await press('{Enter}{ArrowRight}{ArrowRight}{Enter}');
-    expect(moves).toMatchObject([{ start: '2020-03-31T00:00:00' }]);
+    await press('{ArrowRight}{ArrowRight}{ArrowLeft}{ArrowLeft}{Control>}{ArrowRight}{ArrowLeft}{/Control}{Enter}');
+    expect(events).toEqual([[], []]);
+  });
+
+  test('resizes by 5 pixels without snapping, down to the minimum width', async () => {
+    const gantt = await fixture(props, steps);
+    const resizes = collect(gantt, 'ganttStepResize');
+    const step = rowSteps(gantt)[2];
+    await focusStep(gantt, 2, true);
+    await press('{Control>}{ArrowRight}{/Control}{Enter}');
+    expect(resizes).toMatchObject([{ start: '2020-04-12T00:00:00', end: '2020-04-15T03:00:00' }]);
+    await press('{Enter}{Shift>}{ArrowRight>40/}{/Shift}{Enter}');
+    expect(step.getBoundingClientRect().width).toBeCloseTo(10, 0);
   });
 
   test('step stays at its dates when the gantt is resized', async () => {
-    const gantt = await fixture(props, steps);
+    const gantt = await fixture(snapped, steps);
     const moves = collect(gantt, 'ganttStepMove');
     const step = rowSteps(gantt)[2];
     await focusStep(gantt, 2, true);
@@ -466,7 +473,7 @@ describe('keyBindings', () => {
     await press('{ArrowRight}d{Shift>}D{/Shift}{Enter}');
     expect(step.moving).toBe(true);
     await press('{Control>}{Enter}{/Control}');
-    expect(resizes).toMatchObject([{ start: '2020-04-06T10:00:00', end: '2020-04-12T10:00:00' }]);
+    expect(resizes).toMatchObject([{ start: '2020-04-05T13:00:00', end: '2020-04-10T16:00:00' }]);
   });
 
   test('a key can be taken from the default of another action, and changed later', async () => {

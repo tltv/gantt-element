@@ -115,27 +115,6 @@ export function snapToResolution(date: Date, resolution: Resolution, zone: strin
 }
 
 /**
- * The date moved by the given number of slots of the resolution (back when
- * negative), keeping the wall-clock time in the zone. In months without the day, e.g. February 30, it's the last day
- * of the month.
- */
-export function shiftBySlot(date: Date, resolution: Resolution, zone: string, slots: number): Date {
-    if (resolution === Resolution.Hour) {
-        return new Date(date.getTime() + slots * HOUR_MS);
-    }
-    const f = getZonedFields(date, zone);
-    if (resolution === Resolution.Month || resolution === Resolution.Year) {
-        const months = f.year * 12 + (f.month - 1) + slots * (resolution === Resolution.Year ? 12 : 1);
-        const year = Math.floor(months / 12);
-        const month = months - year * 12 + 1;
-        const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-        return zonedWallTimeToInstant({ ...f, year, month, day: Math.min(f.day, lastDay) }, zone);
-    }
-    const days = resolution === Resolution.Week ? 7 : 1;
-    return zonedWallTimeToInstant({ ...f, ...fromEpochDay(epochDay(f.year, f.month, f.day) + slots * days) }, zone);
-}
-
-/**
  * The first snapping point after (`direction` 1) or before (-1) the date, or
  * `null` when there's none. Works with any function that snaps to a nearby
  * point: the date is moved further, a minute at first and then twice as far

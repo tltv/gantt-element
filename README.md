@@ -152,7 +152,7 @@ the step's move mode; `Backspace` goes back.
 Arrow keys scroll the focused content; the browser does that, so they are not in the table.
 
 In move mode, dates move to the next snapping point with `snapToResolution`,
-otherwise by one slot of the resolution (an hour, day, week, month or year).
+otherwise by 5 pixels, so the time moved depends on the width of the timeline.
 
 `event` in the details is then a `KeyboardEvent`, without pointer coordinates.
 `date` in click details is the step's start, or the date at the left edge of

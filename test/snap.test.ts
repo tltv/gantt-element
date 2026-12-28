@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { Resolution } from 'tltv-timeline-element/dist/src/model/Resolution.js';
 import { formatDateTime, parseDateTime } from '../src/util/ganttUtil';
-import { findNextSnapPoint, parseDuration, shiftBySlot, snapToResolution } from '../src/util/snap';
+import { findNextSnapPoint, parseDuration, snapToResolution } from '../src/util/snap';
 
 const HOUR = 3600 * 1000;
 const HELSINKI = 'Europe/Helsinki';
@@ -88,23 +88,6 @@ describe('parseDuration', () => {
 
   test.each(['', 'P', 'PT', 'P1M', 'P1Y', '8h', 'PT8', 'abc'])('invalid: "%s"', (value) => {
     expect(parseDuration(value)).toBeNull();
-  });
-});
-
-describe('shiftBySlot', () => {
-  const ZONE = 'Europe/Helsinki';
-  test.each([
-    [Resolution.Hour, 1, '2020-04-01T10:15:00', '2020-04-01T11:15:00'],
-    [Resolution.Day, 1, '2020-03-28T10:15:00', '2020-03-29T10:15:00'], // 23 hour day
-    [Resolution.Week, -1, '2020-04-01T10:15:00', '2020-03-25T10:15:00'],
-    [Resolution.Month, 1, '2020-01-31T10:15:00', '2020-02-29T10:15:00'],
-    [Resolution.Month, 2, '2020-01-31T10:15:00', '2020-03-31T10:15:00'],
-    [Resolution.Month, 0, '2020-01-31T10:15:00', '2020-01-31T10:15:00'],
-    [Resolution.Day, -3, '2020-03-30T10:15:00', '2020-03-27T10:15:00'],
-    [Resolution.Month, -1, '2020-01-15T10:15:00', '2019-12-15T10:15:00'],
-    [Resolution.Year, 1, '2020-02-29T10:15:00', '2021-02-28T10:15:00'],
-  ] as const)('%s by %s', (resolution, slots, from, to) => {
-    expect(shiftBySlot(parseDateTime(from, ZONE), resolution, ZONE, slots)).toEqual(parseDateTime(to, ZONE));
   });
 });
 
