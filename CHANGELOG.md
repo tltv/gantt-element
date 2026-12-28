@@ -6,6 +6,8 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.6] - 2026-12-28
+
 ### Added
 
 - `getTargetAt(clientX, clientY)`: row, step and date at a point, e.g. for a
@@ -189,7 +191,8 @@ project follows [Semantic Versioning](https://semver.org/).
 Changes before 1.0.34 are not listed here; see the
 [commit history](https://github.com/tltv/gantt-element/commits/master).
 
-[Unreleased]: https://github.com/tltv/gantt-element/compare/v1.1.5...HEAD
+[Unreleased]: https://github.com/tltv/gantt-element/compare/v1.1.6...HEAD
+[1.1.6]: https://github.com/tltv/gantt-element/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/tltv/gantt-element/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/tltv/gantt-element/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/tltv/gantt-element/compare/v1.1.2...v1.1.3
