@@ -382,6 +382,8 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
 
   private _handleTap(event: Event) {
     const date = formatDateTime(this._timeline.getDateForLeftPosition(GanttUtil.getPageX(event, this._container) - this.getContainerPageLeft()), this.getTimeZone());
+    // mouseup's detail is the browser's click count: 2 for the second click of a double click. Taps are always single.
+    const clickCount = event instanceof MouseEvent ? Math.max(1, event.detail) : 1;
     if(event.target instanceof GanttStepElement) {
       const row: GanttStepElement = event.target.substep ? event.target.owner : event.target;
       this.dispatchEvent(new CustomEvent("ganttStepClick", {
@@ -392,6 +394,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
           index: this.getRowSteps().indexOf(row),
           rowUid: row.uid,
           date,
+          clickCount,
           step: event.target,
           event: event
         }
@@ -403,6 +406,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
           index,
           rowUid: this.getRowStepAt(index)?.uid ?? null,
           date,
+          clickCount,
           event: event
         }
       }));

@@ -26,8 +26,8 @@ export type { GanttSnapContext, GanttSnapFunction } from './util/snap.js';
  *
  * @fires gantt-element-ready - After the first render.
  * @fires gantt-element-layout-change - Timeline height or horizontal scroll bar height changed, and after the first layout. `detail`: `{ timelineHeight, horizontalScrollbarHeight }`.
- * @fires ganttStepClick - Step clicked or tapped. `detail`: `{ uid, start, end, index, rowUid, date, step, event }`, `index` and `rowUid` are the row and `date` the clicked point.
- * @fires ganttBackgroundClick - Empty content area clicked or tapped. `detail`: `{ index, rowUid, date, event }`, `index` and `rowUid` are the row, `null` below the rows.
+ * @fires ganttStepClick - Step clicked or tapped. `detail`: `{ uid, start, end, index, rowUid, date, clickCount, step, event }`, `index` and `rowUid` are the row, `date` the clicked point and `clickCount` 2 for the second click of a double click.
+ * @fires ganttBackgroundClick - Empty content area clicked or tapped. `detail`: `{ index, rowUid, date, clickCount, event }`, `index` and `rowUid` are the row, `null` below the rows, and `clickCount` 2 for the second click of a double click.
  * @fires ganttStepMove - Step moved. `detail`: `{ uid, newUid, start, end, step, event }`, `newUid` is the step whose row it was moved to.
  * @fires ganttStepResize - Step resized. `detail`: `{ uid, start, end, step, event }`.
  *

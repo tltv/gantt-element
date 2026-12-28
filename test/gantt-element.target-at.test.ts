@@ -6,6 +6,7 @@
  * run with overlay ones, which don't (see gantt-element.scrollbar.test.ts).
  */
 import { describe, expect, test } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import {
   APRIL_2020,
   Resolution,
@@ -322,6 +323,23 @@ describe('click event details', () => {
     expect(clicks[0]).toMatchObject({ uid: 'b1', index: 1, rowUid: 'b', start: '2020-04-06T00:00:00' });
     expect(clicks[0].date).toBe(gantt.getTargetAt(...point)!.date);
     expectDate(clicks[0].date, '2020-04-07T00:00:00', DAY_MS / DAY_PX);
+  });
+
+  // Real mouse input: the click count comes from the browser.
+  test('clickCount tells a double click from single clicks', async () => {
+    const gantt = await fixture(props, rows(2));
+    const stepClicks = collect<{ uid: string; clickCount: number }>(gantt, 'ganttStepClick');
+    const backgroundClicks = collect<{ index: number; clickCount: number }>(gantt, 'ganttBackgroundClick');
+    const moves = collect(gantt, 'ganttStepMove');
+
+    await userEvent.click(rowSteps(gantt)[0]);
+    await userEvent.dblClick(rowSteps(gantt)[1]);
+    await expect.poll(() => stepClicks.map(({ uid, clickCount }) => [uid, clickCount])).toEqual([['s0', 1], ['s1', 1], ['s1', 2]]);
+
+    await userEvent.dblClick(content(gantt), { position: { x: 20 * DAY_PX, y: ROW_PX + 15 } });
+    await expect.poll(() => backgroundClicks.map(({ index, clickCount }) => [index, clickCount])).toEqual([[1, 1], [1, 2]]);
+    expect(stepClicks).toHaveLength(3);
+    expect(moves).toHaveLength(0);
   });
 
   test('background click between two rows has a row', async () => {

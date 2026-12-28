@@ -172,7 +172,7 @@ describe.runIf(canCreateTouchEvents())('touch', () => {
       await sleep(TAP_HOLD);
       await finger.end();
       expect(clicks).toHaveLength(1);
-      expect(clicks[0]).toMatchObject({ uid: '0', start: '2020-04-05T00:00:00', end: '2020-04-10T00:00:00', step });
+      expect(clicks[0]).toMatchObject({ uid: '0', start: '2020-04-05T00:00:00', end: '2020-04-10T00:00:00', clickCount: 1, step });
       expect(clicks[0].event).toBeInstanceOf(TouchEvent);
     });
 
