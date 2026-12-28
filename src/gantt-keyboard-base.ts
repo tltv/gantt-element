@@ -3,7 +3,7 @@ import { property, query } from 'lit/decorators.js';
 import { GanttEventsBase } from './gantt-events-base.js';
 import { GanttStepElement } from './gantt-step-element.js';
 import { formatDateTime } from './util/ganttUtil.js';
-import { trueUnlessFalse } from './util/converters.js';
+import { presentUnlessFalse } from './util/converters.js';
 import { GanttKeyBindings, KeyAction, KeyLevel, ParsedKeyBindings, matchesKey, parseKeyBindings } from './util/keyBindings.js';
 import { findNextSnapPoint } from './util/snap.js';
 
@@ -30,9 +30,9 @@ export class GanttKeyboardBase extends GanttEventsBase {
 
   /**
    * The content, rows and steps can be focused and steps moved with the
-   * keyboard. Disable with `keyboardnavigation="false"`.
+   * keyboard. Off by default.
    */
-  @property({ reflect: true, converter: trueUnlessFalse }) keyboardNavigation: boolean = true;
+  @property({ reflect: true, converter: presentUnlessFalse }) keyboardNavigation: boolean = false;
 
   /**
    * Keys of the keyboard navigation, by what is focused (`content`, `row`,
@@ -67,6 +67,8 @@ export class GanttKeyboardBase extends GanttEventsBase {
   private parsedKeyBindingsSource: GanttKeyBindings = null;
   /* Step moved to another row: focused again if the handler of the move event detaches it. */
   private refocusStep: GanttStepElement = null;
+  /* Steps given a tabindex by the gantt, not by the application. */
+  private readonly stepsWithTabIndex: Set<GanttStepElement> = new Set();
 
   protected firstUpdated(changedProperties: PropertyValues) {
     super.firstUpdated(changedProperties);
@@ -94,6 +96,11 @@ export class GanttKeyboardBase extends GanttEventsBase {
     if (changedProperties.has('keyboardNavigation')) {
       if (!this.keyboardNavigation) {
         this.cancelKeyboardMove();
+        this.focusedRowElement.blur();
+        this.refocusStep = null;
+        this.stepsWithTabIndex.forEach(step => step.removeAttribute('tabindex'));
+        this.stepsWithTabIndex.clear();
+        this.querySelectorAll('.keyboard-focusable').forEach(step => step.classList.remove('keyboard-focusable'));
       }
       this.updateTabStop();
     }
@@ -377,7 +384,9 @@ export class GanttKeyboardBase extends GanttEventsBase {
   private makeFocusable(step: GanttStepElement) {
     if (!step.hasAttribute('tabindex')) {
       step.tabIndex = -1;
+      this.stepsWithTabIndex.add(step);
     }
+    step.classList.add('keyboard-focusable');
   }
 
   /**

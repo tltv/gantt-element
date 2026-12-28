@@ -11,7 +11,7 @@ import {
 import type { GanttElement, StepSpec } from './fixture';
 
 const ZONE = 'Europe/Helsinki';
-const props = { ...APRIL_2020, resolution: Resolution.Day, zone: ZONE };
+const props = { ...APRIL_2020, resolution: Resolution.Day, zone: ZONE, keyboardNavigation: true };
 const snapped = { ...props, snapToResolution: true };
 const steps: StepSpec[] = [
   { attrs: { uid: 'a', caption: 'A', start: '2020-04-05T10:00:00', end: '2020-04-10T10:00:00' } },
@@ -170,13 +170,61 @@ describe('focus', () => {
     expect(focused(gantt)).toBe('c');
   });
 
-  test('can be turned off', async () => {
-    const gantt = await fixture(props, steps, { attrs: { keyboardnavigation: 'false' } });
-    expect(gantt.keyboardNavigation).toBe(false);
+  test('can be turned off while a step is moved', async () => {
+    const gantt = await fixture(props, steps);
+    const step = rowSteps(gantt)[0];
+    rowSteps(gantt)[1].tabIndex = 0; // the application's own
+    await focusStep(gantt, 1);
+    await focusStep(gantt, 0, true);
+    gantt.keyboardNavigation = false;
+    await gantt.updateComplete;
+    expect(step.moving).toBe(false);
+    expect(step.hasAttribute('tabindex')).toBe(false);
+    expect(rowSteps(gantt)[1].tabIndex).toBe(0);
+    expect(gantt.querySelector('.keyboard-focusable')).toBe(null);
     expect(scrollContainer(gantt).hasAttribute('tabindex')).toBe(false);
-    gantt.keyboardNavigation = true;
+  });
+});
+
+describe('off by default', () => {
+  const defaults = { ...APRIL_2020, resolution: Resolution.Day, zone: ZONE };
+
+  test.each<Record<string, string>>([{}, { keyboardnavigation: 'false' }])('nothing is focusable or announced, attributes %o', async (attrs) => {
+    const gantt = await fixture(defaults, steps, { attrs });
+    expect(gantt.keyboardNavigation).toBe(false);
+    const container = scrollContainer(gantt);
+    expect(['tabindex', 'role', 'aria-label'].filter((name) => container.hasAttribute(name))).toEqual([]);
+    expect(getComputedStyle(shadow(gantt, 'focused-row')).display).toBe('none');
+    const clicks = collect(gantt, 'ganttStepClick');
+    await userEvent.click(rowSteps(gantt)[2]);
+    expect(clicks).toHaveLength(1);
+    expect(focused(gantt)).toBe(null);
+    expect(rowSteps(gantt)[2].hasAttribute('tabindex')).toBe(false);
+  });
+
+  test("keys and focus of the application's focusable steps are left alone", async () => {
+    const gantt = await fixture(defaults, steps);
+    const events = ['ganttStepClick', 'ganttBackgroundClick', 'ganttStepMove'].map((type) => collect(gantt, type));
+    const keys: Array<[string, boolean]> = [];
+    gantt.parentElement!.addEventListener('keydown', (e) => keys.push([e.key, e.defaultPrevented]));
+    const step = rowSteps(gantt)[0];
+    step.tabIndex = 0;
+    step.focus();
+    await press('{Enter}{ArrowRight}{Enter} {Escape}');
+    expect(keys).toEqual([['Enter', false], ['ArrowRight', false], ['Enter', false], [' ', false], ['Escape', false]]);
+    expect(events).toEqual([[], [], []]);
+    expect(step.moving).toBeFalsy();
+    expect(step.className).not.toContain('keyboard');
+  });
+
+  test('can be turned on', async () => {
+    const gantt = await fixture(defaults, steps);
+    gantt.setAttribute('keyboardnavigation', '');
     await gantt.updateComplete;
     expect(scrollContainer(gantt).tabIndex).toBe(0);
+    expect(scrollContainer(gantt).getAttribute('role')).toBe('application');
+    await focusStep(gantt, 0);
+    expect(focused(gantt)).toBe('a');
   });
 });
 

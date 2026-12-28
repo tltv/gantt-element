@@ -14,8 +14,7 @@ project follows [Semantic Versioning](https://semver.org/).
   `ganttBackgroundClick` details.
 - `clickCount` in click event details, `2` for a double click.
 - Keyboard navigation: focus rows and steps, and move and resize steps with the
-  keyboard. Change the keys with `keyBindings`, turn off with
-  `keyboardnavigation="false"`.
+  keyboard. Turn on with `keyboardnavigation`, change the keys with `keyBindings`.
 
 ### Fixed
 

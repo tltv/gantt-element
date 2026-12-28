@@ -1,4 +1,4 @@
-import { html, css, PropertyValues } from 'lit';
+import { html, css, nothing, PropertyValues } from 'lit';
 import {property, customElement} from 'lit/decorators.js';
 import { Resolution } from 'tltv-timeline-element/dist/src/model/Resolution.js';
 import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js';
@@ -185,10 +185,11 @@ export class GanttElement extends BackgroundGridMixin(GanttKeyboardBase) {
         overflow: hidden;
       }
 
-      #container:focus {
+      /* The role is set with keyboardNavigation. */
+      #container[role]:focus {
         outline: none;
       }
-      #container:focus-visible {
+      #container[role]:focus-visible {
         outline: 2px solid var(--gantt-focus-color);
         outline-offset: -2px;
       }
@@ -204,6 +205,9 @@ export class GanttElement extends BackgroundGridMixin(GanttKeyboardBase) {
         z-index: 0;
         outline: none;
         pointer-events: none;
+      }
+      #container:not([role]) #focused-row {
+        display: none;
       }
       #focused-row:focus {
         background: var(--gantt-focused-row-color);
@@ -349,7 +353,7 @@ export class GanttElement extends BackgroundGridMixin(GanttKeyboardBase) {
           .weekdayNames="${this.weekdayNames}"
           .currentDateVisible="${this.currentTimeVisible}">
       </timeline-element>
-      <div id="container" role="application" aria-label="Gantt">
+      <div id="container" role="${this.keyboardNavigation ? 'application' : nothing}" aria-label="${this.keyboardNavigation ? 'Gantt' : nothing}">
         <div id="content">
           <div id="focused-row" role="group" tabindex="-1"></div>
           <div id="new-parent-row" class="new-parent" style="display: none;"></div>

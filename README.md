@@ -67,7 +67,7 @@ Attributes and properties:
 | `movablesteps` | `movableSteps` | Steps can be moved in time (default). |
 | `resizablesteps` | `resizableSteps` | Steps can be resized (default). |
 | `movablestepsbetweenrows` | `movableStepsBetweenRows` | Steps can be moved to another row (default). |
-| `keyboardnavigation` | `keyboardNavigation` | Rows and steps can be focused, and steps moved and resized, with the keyboard (default). See [Keyboard navigation](#keyboard-navigation). |
+| `keyboardnavigation` | `keyboardNavigation` | Rows and steps can be focused, and steps moved and resized, with the keyboard (default `false`). See [Keyboard navigation](#keyboard-navigation). |
 | | `keyBindings` | Keys of the keyboard navigation, see [Changing the keys](#changing-the-keys). |
 | `snaptoresolution` | `snapToResolution` | Moved and resized steps snap to the start of the nearest hour, day (midnight), week (`firstDayOfWeek`), month or year, depending on the resolution (default `false`). |
 | `liverowreordering` | `liveRowReordering` | While a step is dragged to another row, the other rows make room for it, showing the order after the drop (default `false`). The step's new parent (see the step's `parentUid`) is decided by the rows around it and shown while dragging, see below. |
@@ -123,7 +123,7 @@ gantt.addEventListener('ganttStepClick', (event) => {
 
 #### Keyboard navigation
 
-The gantt is one tab stop. `Enter` goes from the content to a row, a step and
+Turn on with `keyboardnavigation`. The gantt is then one tab stop. `Enter` goes from the content to a row, a step and
 the step's move mode; `Backspace` goes back.
 
 | Focus | Action | Default key | Description |

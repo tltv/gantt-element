@@ -49,10 +49,11 @@ export class GanttStepElement extends GanttSubStepsBase {
             cursor: move;
         }
 
-        :host(:focus) {
+        /* The class is set with the gantt's keyboardNavigation. */
+        :host(.keyboard-focusable:focus) {
             outline: none;
         }
-        :host(:focus-visible),
+        :host(.keyboard-focusable:focus-visible),
         :host(.keyboard-moving) {
             outline: 2px solid var(--gantt-focus-color, #1976d2);
             outline-offset: -2px;
@@ -62,7 +63,7 @@ export class GanttStepElement extends GanttSubStepsBase {
             outline-style: dashed;
         }
         /* The outline is under the sub-steps, which may cover the whole step: drawn over them too. */
-        :host(.has-sub-steps:focus-visible)::after,
+        :host(.has-sub-steps.keyboard-focusable:focus-visible)::after,
         :host(.has-sub-steps.keyboard-moving)::after {
             content: "";
             position: absolute;
