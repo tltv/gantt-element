@@ -93,6 +93,7 @@ Methods and read-only properties:
 | `getTimeline()` | Promise of the `<timeline-element>` inside the gantt. |
 | `getSteps()` | The top-level steps in row order. |
 | `getVisibleRange()` | `{ start, end }`: dates at the left and right edge of the visible part of the timeline, e.g. to place a new step in view. Wall times `yyyy-MM-ddTHH:mm:ss` in the gantt's time zone; `null` before the timeline is rendered. |
+| `getTargetAt(clientX, clientY)` | `{ index, rowUid, uid, step, date }` at a viewport point, e.g. of a `contextmenu` event (a long touch fires no click event). `index` and `rowUid`: the row, `null` below the rows. `uid` and `step`: the step or sub-step at the point, `null` on the background. `date`: `null` past the end of the timeline. Returns `null` when the point isn't on the visible content, e.g. on the timeline or a scroll bar. |
 | `isContentOverflowingHorizontally()`, `isContentOverflowingVertically()` | Whether the content scrolls horizontally or vertically. |
 | `scrollbarWidth` | Width of the browser's scroll bar in pixels; `0` with overlay scroll bars. |
 | `horizontalScrollbarHeight` | Height in pixels at the bottom of the content taken by the horizontal scroll bar (or kept free for an overlay one); `0` without one. A panel registered with `registerScrollElement()` needs this much extra space below its rows to scroll as far as the gantt. |
@@ -101,8 +102,8 @@ Events (dates are wall times `yyyy-MM-ddTHH:mm:ss` in the gantt's time zone):
 
 | Event | `detail` |
 | --- | --- |
-| `ganttStepClick` | `{ uid, start, end, step, event }` for a clicked or tapped step. |
-| `ganttBackgroundClick` | `{ index, date, event }`: row index (`null` below the rows) and date of the clicked point. |
+| `ganttStepClick` | `{ uid, start, end, index, rowUid, date, step, event }` for a clicked or tapped step or sub-step. `index` and `rowUid`: its row (for a sub-step, the owner step's). `date`: date of the clicked point. |
+| `ganttBackgroundClick` | `{ index, rowUid, date, event }`: row index and uid of the row's step (`null` below the rows), and date of the clicked point. |
 | `ganttStepMove` | `{ uid, newUid, newParentUid, start, end, step, event }`; `newUid` is the step whose row the step was moved to. `newParentUid` is the step's new parent (`null` for a top-level step), only with `liveRowReordering`. |
 | `ganttStepResize` | `{ uid, start, end, step, event }`. |
 | `gantt-element-ready` | After the first render. |

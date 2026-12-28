@@ -200,6 +200,25 @@ describe.runIf(canCreateTouchEvents())('touch', () => {
       expectWallNear(clicks[0].date, '2020-04-21T00:00:00');
     });
 
+    test('a long touch fires no click, but getTargetAt() tells its target', async () => {
+      const gantt = await fixture(props, steps);
+      const clicks = ['ganttStepClick', 'ganttBackgroundClick'].map((type) => collect(gantt, type));
+      const step = rowSteps(gantt)[1];
+      const onStep = fingerOn(step);
+      await onStep.start();
+      await sleep(LONG_PRESS);
+      expect(gantt.getTargetAt(...center(step))).toMatchObject({ index: 1, rowUid: '1', uid: '1', step });
+      await onStep.end();
+
+      const r = content(gantt).getBoundingClientRect();
+      const onBackground = fingerOnBackground(gantt, 20 * DAY_PX, 45);
+      await onBackground.start();
+      await sleep(LONG_PRESS);
+      expect(gantt.getTargetAt(r.left + 20 * DAY_PX, r.top + 45)).toMatchObject({ index: 1, rowUid: '1', uid: null });
+      await onBackground.end();
+      expect(clicks).toEqual([[], []]);
+    });
+
     // Used to throw "RangeError: Invalid time value": an unmoved step has no
     // inline 'left', so the new date was calculated from parseInt('') = NaN.
     test('a long press without moving ends as a move to the same place', async () => {

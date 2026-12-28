@@ -141,17 +141,32 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
         logDebug(this, `GanttElement.handleSlotchange ended with ${this._steps.length} step(s)`);
     }
 
-    protected findStepIndexAt(topY: number): number {
-        const steps: Array<GanttStepElement> = this.getRowSteps();
-        let step: GanttStepElement;
-        for (let index = 0; index < steps.length; index++) {
-            step = steps[index];
-            if (this.isBetween(topY, this.getOffsetTop(step),
-                (this.getOffsetTop(step) + step.offsetHeight))) {
-                return index;
-            }
-        };
-        return null;
+    /**
+     * Index of the row at the given y-position (relative to the content), or
+     * null below the rows. Margins of a step belong to its row.
+     */
+    protected findStepIndexAt(topY: number): number | null {
+        const layout: RowLayout | null = this._rowLayout;
+        const index: number = layout ? layout.tops.findIndex((top, i) => topY >= top && topY < top + layout.heights[i]) : -1;
+        return index < 0 ? null : index;
+    }
+
+    /** Step of the given row, in the order last laid out. */
+    protected getRowStepAt(index: number | null): GanttStepElement | null {
+        return this._rowLayout?.rows[index] ?? null;
+    }
+
+    /** Sub-step or step of the given row whose bar is at the viewport point, or null when the point is on the background. */
+    protected findStepInRowAt(row: GanttStepElement | null, clientX: number, clientY: number): GanttStepElement | null {
+        if (!row) {
+            return null;
+        }
+        // the last one is on top
+        const candidates = [row, ...Array.from(row.querySelectorAll<GanttStepElement>('gantt-step-element'))].reverse();
+        return candidates.find(step => {
+            const { left, right, top, bottom } = step.getBoundingClientRect();
+            return clientX >= left && clientX < right && clientY >= top && clientY < bottom;
+        }) ?? null;
     }
 
     /**

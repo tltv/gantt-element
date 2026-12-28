@@ -6,6 +6,17 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `getTargetAt(clientX, clientY)`: row, step and date at a point, e.g. for a
+  context menu.
+- `index`, `rowUid` and `date` in `ganttStepClick` details, `rowUid` in
+  `ganttBackgroundClick` details.
+
+### Fixed
+
+- `ganttBackgroundClick` between two rows no longer has a `null` index.
+
 ## [1.1.5] - 2026-12-25
 
 ### Added
