@@ -3,13 +3,17 @@ import {property, customElement} from 'lit/decorators.js';
 import { Resolution } from 'tltv-timeline-element/dist/src/model/Resolution.js';
 import * as ElementUtil from 'tltv-timeline-element/dist/src/util/elementUtil.js';
 import { GanttStepElement } from './gantt-step-element.js';
-import { GanttEventsBase } from './gantt-events-base.js';
+import { GanttKeyboardBase } from './gantt-keyboard-base.js';
 import { BackgroundGridMixin } from './css-background-grid-mixin.js';
 import {getElementHeightWithMargin, DEFAULT_ZONE, formatDateTime, logDebug} from "./util/ganttUtil.js";
 import { presentUnlessFalse, trueUnlessFalse } from './util/converters.js';
 
 export type { GanttTarget } from './gantt-events-base.js';
 export type { GanttSnapContext, GanttSnapFunction } from './util/snap.js';
+export { DEFAULT_KEY_BINDINGS } from './util/keyBindings.js';
+export type {
+  GanttContentKeyBindings, GanttKeyBinding, GanttKeyBindings, GanttMoveKeyBindings, GanttRowKeyBindings, GanttStepKeyBindings,
+} from './util/keyBindings.js';
 
 
 /**
@@ -41,9 +45,11 @@ export type { GanttSnapContext, GanttSnapFunction } from './util/snap.js';
  * @cssprop [--gantt-hierarchy-line-color-4=#4c9f38] - Fourth color of the lines.
  * @cssprop [--gantt-hierarchy-line-color-5=#9a6ad6] - Fifth color of the lines.
  * @cssprop [--gantt-hierarchy-line-width=1px] - Width of the hierarchy lines.
+ * @cssprop [--gantt-focus-color=#1976d2] - Outline of the focused content, row or step (`keyboardNavigation`).
+ * @cssprop [--gantt-focused-row-color=rgba(25, 118, 210, 0.08)] - Background of the focused row.
  */
 @customElement('gantt-element')
-export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
+export class GanttElement extends BackgroundGridMixin(GanttKeyboardBase) {
 
   /** Resolution of the timeline: `Hour`, `Day` (default), `Week`, `Month` or `Year`. */
   @property({ 
@@ -144,6 +150,8 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
         --gantt-hierarchy-line-color-4: #4c9f38;
         --gantt-hierarchy-line-color-5: #9a6ad6;
         --gantt-hierarchy-line-width: 1px;
+        --gantt-focus-color: #1976d2;
+        --gantt-focused-row-color: rgba(25, 118, 210, 0.08);
 
         width: var(--gantt-element-width);
         height: var(--gantt-element-height);
@@ -175,6 +183,31 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
       #content {
         position: relative;
         overflow: hidden;
+      }
+
+      #container:focus {
+        outline: none;
+      }
+      #container:focus-visible {
+        outline: 2px solid var(--gantt-focus-color);
+        outline-offset: -2px;
+      }
+
+      /* Row focused with the keyboard (keyboardNavigation), behind the steps. */
+      #focused-row {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 0;
+        box-sizing: border-box;
+        z-index: 0;
+        outline: none;
+        pointer-events: none;
+      }
+      #focused-row:focus {
+        background: var(--gantt-focused-row-color);
+        border: 2px solid var(--gantt-focus-color);
       }
 
       #current-time {
@@ -316,8 +349,9 @@ export class GanttElement extends BackgroundGridMixin(GanttEventsBase) {
           .weekdayNames="${this.weekdayNames}"
           .currentDateVisible="${this.currentTimeVisible}">
       </timeline-element>
-      <div id="container">
+      <div id="container" role="application" aria-label="Gantt">
         <div id="content">
+          <div id="focused-row" role="group" tabindex="-1"></div>
           <div id="new-parent-row" class="new-parent" style="display: none;"></div>
           <div id="new-parent-range" class="new-parent" style="display: none;"></div>
           <svg id="hierarchy-lines" preserveAspectRatio="none" style="display: none;"><path></path><path class="color-2"></path><path class="color-3"></path><path class="color-4"></path><path class="color-5"></path></svg>
