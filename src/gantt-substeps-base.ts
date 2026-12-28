@@ -38,6 +38,7 @@ export class GanttSubStepsBase extends GanttStepBase {
         if(!this._substeps.length) {
             this._setupForSubStep();
         }
+        (this.closest('gantt-element') as unknown as { _syncKeyboardFocus?: () => void })?._syncKeyboardFocus?.();
         logDebug(this, `GanttSubStepsBase.handleSlotchange ended with ${this._substeps.length} step(s)`);
     }
 

@@ -67,6 +67,8 @@ Attributes and properties:
 | `movablesteps` | `movableSteps` | Steps can be moved in time (default). |
 | `resizablesteps` | `resizableSteps` | Steps can be resized (default). |
 | `movablestepsbetweenrows` | `movableStepsBetweenRows` | Steps can be moved to another row (default). |
+| `keyboardnavigation` | `keyboardNavigation` | Rows and steps can be focused, and steps moved and resized, with the keyboard (default `false`). See [Keyboard navigation](#keyboard-navigation). |
+| | `keyBindings` | Keys of the keyboard navigation, see [Changing the keys](#changing-the-keys). |
 | `snaptoresolution` | `snapToResolution` | Moved and resized steps snap to the start of the nearest hour, day (midnight), week (`firstDayOfWeek`), month or year, depending on the resolution (default `false`). |
 | `liverowreordering` | `liveRowReordering` | While a step is dragged to another row, the other rows make room for it, showing the order after the drop (default `false`). The step's new parent (see the step's `parentUid`) is decided by the rows around it and shown while dragging, see below. |
 | `hierarchylinesvisible` | `hierarchyLinesVisible` | Show the tree of steps (see the step's `parentUid`) with lines from each parent step to its child rows right below it (default `false`). A dot marks where a line enters a step when the step above covers it, or when the line goes on below the step. |
@@ -119,6 +121,75 @@ gantt.addEventListener('ganttStepClick', (event) => {
 });
 ```
 
+#### Keyboard navigation
+
+Turn on with `keyboardnavigation`. The gantt is then one tab stop. `Enter` goes from the content to a row, a step and
+the step's move mode; `Backspace` goes back.
+
+| Focus | Action | Default key | Description |
+| --- | --- | --- | --- |
+| `content` | `enter` | `Enter` | Focus the first visible row. |
+| | `click` | `Space` | `ganttBackgroundClick` with `null` as `index` and `rowUid`. |
+| | `leave` | `Escape` | Leave the gantt. |
+| `row` | `up`, `down` | `ArrowUp`, `ArrowDown` | Focus the previous or next row. |
+| | `left`, `right` | `ArrowLeft`, `ArrowRight` | Scroll. |
+| | `enter` | `Enter` | Focus the row's step. |
+| | `click` | `Space` | `ganttBackgroundClick` for the row. |
+| | `back` | `Backspace`, `Escape` | Focus the content. |
+| `step` | `left`, `right` | `ArrowLeft`, `ArrowRight` | Focus the previous or next step in the row: the row's step, then its sub-steps by start. |
+| | `up`, `down` | `ArrowUp`, `ArrowDown` | Focus the step of the previous or next row. |
+| | `enter` | `Enter` | Start move mode, if the step can be moved or resized. |
+| | `click` | `Space` | `ganttStepClick`. |
+| | `back` | `Backspace` | Focus the row. |
+| | `leave` | `Escape` | Focus the content. |
+| `move` | `left`, `right` | `ArrowLeft`, `ArrowRight` | Move in time. |
+| | `up`, `down` | `ArrowUp`, `ArrowDown` | Move to the previous or next row. |
+| | `startLeft`, `startRight` | `Shift+ArrowLeft`, `Shift+ArrowRight` | Move the start. |
+| | `endLeft`, `endRight` | `Ctrl+ArrowLeft`, `Ctrl+ArrowRight` (or `Meta`, the Cmd key) | Move the end. |
+| | `accept` | `Enter` | Accept: fires `ganttStepMove`, or `ganttStepResize` when the step was resized. Both when it was also moved to another row. |
+| | `cancel` | `Escape` | Cancel. Also moving the focus away cancels. |
+
+Arrow keys scroll the focused content; the browser does that, so they are not in the table.
+
+In move mode, dates move to the next snapping point with `snapToResolution`,
+otherwise by 5 pixels, so the time moved depends on the width of the timeline.
+
+`event` in the details is then a `KeyboardEvent`, without pointer coordinates.
+`date` in click details is the step's start, or the date at the left edge of
+the visible content for `ganttBackgroundClick`.
+
+#### Changing the keys
+
+Set `keyBindings` when the default keys conflict with the application's:
+
+```js
+gantt.keyBindings = {
+  step: {
+    enter: 'Ctrl+Shift+Enter',  // instead of Enter
+    click: ['Space', 'F2'],     // alternatives
+    leave: null,                // disabled
+  },
+  move: { accept: 'Ctrl+S' },
+};
+```
+
+- Actions left out keep their default keys. Set a new object to change the keys
+  later; changes inside the object are not noticed.
+- A combination is any of `Ctrl`, `Shift`, `Alt` and `Meta` (Cmd on macOS), and
+  a key: a character or a
+  [key name](https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_key_values)
+  such as `Enter`, `F2` or `PageUp`, `Space` for the space bar and `Plus` for
+  `+`. Case doesn't matter. The modifiers have to match exactly.
+- A key set for an action is taken from the action that has it by default at
+  the same focus level.
+- Invalid values are ignored with a warning in the console.
+- Some combinations, such as `Ctrl+W`, are reserved by the browser or the
+  operating system.
+
+`DEFAULT_KEY_BINDINGS` and the `GanttKeyBindings` type are exported from the
+package. Keys the gantt uses are marked with `preventDefault()`, and it ignores
+events on which that was already called.
+
 CSS custom properties:
 
 | Property | Default | Description |
@@ -130,6 +201,8 @@ CSS custom properties:
 | `--gantt-hierarchy-line-color` | `#8c8c8c` | Color of the lines from parent steps to their child rows (`hierarchyLinesVisible`). Dots take the color of their line. |
 | `--gantt-hierarchy-line-color-2` ... `-5` | `#d96f1e`, `#2f86d6`, `#4c9f38`, `#9a6ad6` | Colors of the lines moved next to another line in the same column, to tell them apart. Each move takes the next color, after the fifth the first one again. The defaults work on light and dark backgrounds. |
 | `--gantt-hierarchy-line-width` | `1px` | Width of the hierarchy lines. |
+| `--gantt-focus-color` | `#1976d2` | Outline of the focused content, row or step. |
+| `--gantt-focused-row-color` | `rgba(25, 118, 210, 0.08)` | Background of the focused row. |
 | `--gantt-new-parent-color` | `rgba(25, 118, 210, 0.22)` | With `liveRowReordering`, highlight of the new parent's row while a step is dragged. |
 | `--gantt-new-parent-range-color` | `rgba(25, 118, 210, 0.07)` | Highlight of the rows from the new parent to the end of the dragged branch. |
 | `--gantt-moving-branch-color` | `#1976d2` | Outline of a dragged step's branch: the step and its child rows (see the step's `parentUid`). |

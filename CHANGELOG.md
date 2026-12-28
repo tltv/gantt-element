@@ -13,6 +13,8 @@ project follows [Semantic Versioning](https://semver.org/).
 - `index`, `rowUid` and `date` in `ganttStepClick` details, `rowUid` in
   `ganttBackgroundClick` details.
 - `clickCount` in click event details, `2` for a double click.
+- Keyboard navigation: focus rows and steps, and move and resize steps with the
+  keyboard. Turn on with `keyboardnavigation`, change the keys with `keyBindings`.
 
 ### Fixed
 

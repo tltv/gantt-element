@@ -94,21 +94,21 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   /** autoScrollAreaSize defines size of the area in pixels that enables automatic scrolling. */
   autoScrollAreaSize: number = 5;
 
-  private _eventTargetStep: GanttStepElement;
+  protected _eventTargetStep: GanttStepElement;
   private touchStartTapTimeoutId: ReturnType<typeof setTimeout>;
   private touchStartTimeoutId: ReturnType<typeof setTimeout>;
   private movePoint: [number, number];
   private capturePoint: [number, number];
-  private capturePointLeftPercentage: string;
-  private capturePointWidthPercentage: string;
+  protected capturePointLeftPercentage: string;
+  protected capturePointWidthPercentage: string;
   private capturePointLeftPx: number;
-  private capturePointTopPx: number;
+  protected capturePointTopPx: number;
   private capturePointTopRelativeToContentPx: number;
   private capturePointWidthPx: number;
   private resizingFromLeft: boolean;
   /* Descendant rows (see parentUid) dragged up and down with the moving step, and their tops relative to it. */
-  private movingBranch: Array<GanttStepElement> = [];
-  private movingBranchOffsets: Array<number> = [];
+  protected movingBranch: Array<GanttStepElement> = [];
+  protected movingBranchOffsets: Array<number> = [];
   /* With liveRowReordering, rows in the order shown while dragging, the order after a drop; null until dragged vertically. */
   private liveRowOrder: Array<GanttStepElement> = null;
   /* With liveRowReordering, uid of the parent the step gets on drop, null for a top-level step. */
@@ -116,8 +116,8 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   /* True after the captured step has been moved or resized: the hierarchy lines are redrawn while dragging. */
   private draggedSinceCapture: boolean = false;
   /* Dates of the step being moved or resized with snapToResolution, null without snapping. */
-  private snappedStart: Date;
-  private snappedEnd: Date;
+  protected snappedStart: Date;
+  protected snappedEnd: Date;
   private _invalidSnapOffsetWarned: string;
   private insideTapTimeWindow: boolean = true;
   private touchStartTime: number;
@@ -163,6 +163,10 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     });
   }
 
+  /* Called when a mouse button or touch is pressed on the gantt, before a step is captured. */
+  protected pointerPressed() {
+  }
+
   // touchstart is fired before mousedown
   /** @internal */
   handleTouchStart(event: TouchEvent) {
@@ -172,6 +176,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       return;
     }
     this._lastTouchStartEvent = event;
+    this.pointerPressed();
     clearTimeout(this.touchStartTimeoutId);
     clearTimeout(this.touchStartTapTimeoutId);
     clearTimeout(this.ignoreMouseEventsId);
@@ -301,6 +306,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       return;
     }
     this._lastMouseDownEvent = event;
+    this.pointerPressed();
     if (event.target instanceof GanttStepElement) {
       this.setEventCapturePoint(event, <GanttStepElement>event.target);
       this.addEventListener('mouseup', this._handleMouseUp);
@@ -385,33 +391,41 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     // mouseup's detail is the browser's click count: 2 for the second click of a double click. Taps are always single.
     const clickCount = event instanceof MouseEvent ? Math.max(1, event.detail) : 1;
     if(event.target instanceof GanttStepElement) {
-      const row: GanttStepElement = event.target.substep ? event.target.owner : event.target;
-      this.dispatchEvent(new CustomEvent("ganttStepClick", {
-        detail: {
-          uid: event.target.uid,
-          start: formatDateTime(event.target.start, this.getTimeZone()),
-          end: formatDateTime(event.target.end, this.getTimeZone()),
-          index: this.getRowSteps().indexOf(row),
-          rowUid: row.uid,
-          date,
-          clickCount,
-          step: event.target,
-          event: event
-        }
-      }));
+      this.fireStepClick(event.target, date, clickCount, event);
     } else {
       const index = this.findStepIndexAt(GanttUtil.getPageY(event, this._container) - this.getContainerPageTop());
-      this.dispatchEvent(new CustomEvent("ganttBackgroundClick", {
-        detail: {
-          index,
-          rowUid: this.getRowStepAt(index)?.uid ?? null,
-          date,
-          clickCount,
-          event: event
-        }
-      }));
+      this.fireBackgroundClick(index, date, clickCount, event);
     }
     this.hideMoveElement();
+  }
+
+  protected fireStepClick(step: GanttStepElement, date: string, clickCount: number, event: Event) {
+    const row: GanttStepElement = step.substep ? step.owner : step;
+    this.dispatchEvent(new CustomEvent("ganttStepClick", {
+      detail: {
+        uid: step.uid,
+        start: formatDateTime(step.start, this.getTimeZone()),
+        end: formatDateTime(step.end, this.getTimeZone()),
+        index: this.getRowSteps().indexOf(row),
+        rowUid: row.uid,
+        date,
+        clickCount,
+        step,
+        event
+      }
+    }));
+  }
+
+  protected fireBackgroundClick(index: number | null, date: string, clickCount: number, event: Event) {
+    this.dispatchEvent(new CustomEvent("ganttBackgroundClick", {
+      detail: {
+        index,
+        rowUid: this.getRowStepAt(index)?.uid ?? null,
+        date,
+        clickCount,
+        event
+      }
+    }));
   }
 
   private handleMoveOrResize(event: Event): boolean {
@@ -502,7 +516,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     window.GanttElementEvents = null;
   }
 
-  private resetStepPosition(step: GanttStepElement) {
+  protected resetStepPosition(step: GanttStepElement) {
     if (!step) { 
       return; 
     }
@@ -546,12 +560,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     if (!step) {
       return;
     }
-    this.capturePointLeftPercentage = step.style.left;
-    this.capturePointWidthPercentage = step.style.width;
-    this.capturePointTopPx = this.getOffsetTop(step);
-    this.capturePointTopRelativeToContentPx = this.getOffsetTopContentElement(step);
-    this.capturePointLeftPx = step.offsetLeft;
-    this.capturePointWidthPx = step.clientWidth;
+    this.captureStepPosition(step);
 
     this.movePoint = [this.capturePoint[0], this.capturePoint[1]];
     if (this.detectResizing(step)) {
@@ -565,8 +574,18 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     }
   }
 
+  /* Remembers the position of the step to be moved or resized. */
+  protected captureStepPosition(step: GanttStepElement) {
+    this.capturePointLeftPercentage = step.style.left;
+    this.capturePointWidthPercentage = step.style.width;
+    this.capturePointTopPx = this.getOffsetTop(step);
+    this.capturePointTopRelativeToContentPx = this.getOffsetTopContentElement(step);
+    this.capturePointLeftPx = step.offsetLeft;
+    this.capturePointWidthPx = step.clientWidth;
+  }
+
   /* Descendant rows of the step are dragged up and down with it, not in time. */
-  private captureMovingBranch(step: GanttStepElement) {
+  protected captureMovingBranch(step: GanttStepElement) {
     this.movingBranch = this.getDescendantRows(step);
     this.liveNewParentUid = step.parentUid || null;
     const stepTop: number = parseInt(step.style.top, 10) || 0;
@@ -574,7 +593,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     this.movingBranch.forEach(row => row.classList.add('branch-moving'));
   }
 
-  private clearMovingBranch() {
+  protected clearMovingBranch() {
     this.movingBranch.forEach(row => row.classList.remove('branch-moving'));
     this.movingBranch = [];
     this.movingBranchOffsets = [];
@@ -587,7 +606,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
   }
 
   /* Outlines the rows of the dragged step and its descendants, when it has any. */
-  private showMovingBranchOutline(step: GanttStepElement) {
+  protected showMovingBranchOutline(step: GanttStepElement) {
     if (this.movingBranch.length === 0) {
       return;
     }
@@ -624,7 +643,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     return branch;
   }
 
-  private updateHierarchyLinesWhileDragging() {
+  protected updateHierarchyLinesWhileDragging() {
     this.draggedSinceCapture = true;
     this._requestHierarchyLinesUpdate();
   }
@@ -647,7 +666,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     return this.liveRowReordering ? this.liveNewParentUid : (step.parentUid || null);
   }
 
-  private clearEventCapturePoint() {
+  protected clearEventCapturePoint() {
     if (this.draggedSinceCapture) {
       this.draggedSinceCapture = false;
       this._requestHierarchyLinesUpdate();
@@ -692,23 +711,29 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       // Not moved horizontally (e.g. only to another row) keeps the dates.
       const start: Date = deltax === 0 ? step.start
         : this.snapDate(this.getDateForStepLeft(step, this.capturePointLeftPx + deltax), 'start');
-      let end: Date = new Date(start.getTime() + (step.end.getTime() - step.start.getTime()));
-      if (deltax !== 0 && this.snapDate(step.end, 'end').getTime() === step.end.getTime()) {
-        // End on a snapping point stays on one, e.g. a month long step is moved to the start of the next month.
-        const snappedEnd: Date = this.snapDate(end, 'end');
-        end = snappedEnd.getTime() > start.getTime() ? snappedEnd : end;
-      }
+      const end: Date = deltax === 0 ? step.end : this.getSnappedEndForStart(start, step.start, step.end);
       this.setSnappedStepRange(step, start, end, true);
       return;
     }
     step.style.left = this.capturePointLeftPx + deltax + "px";
   }
 
+  /* End for the range from oldStart to oldEnd moved to the given start: the duration is kept, or an end on a snapping point. */
+  protected getSnappedEndForStart(start: Date, oldStart: Date, oldEnd: Date): Date {
+    const end: Date = new Date(start.getTime() + (oldEnd.getTime() - oldStart.getTime()));
+    if (this.snapDate(oldEnd, 'end').getTime() === oldEnd.getTime()) {
+      // End on a snapping point stays on one, e.g. a month long step is moved to the start of the next month.
+      const snappedEnd: Date = this.snapDate(end, 'end');
+      return snappedEnd.getTime() > start.getTime() ? snappedEnd : end;
+    }
+    return end;
+  }
+
   /*
    * Snapped date for a step edge: the default snapping or snapFunction. The
    * date is returned as is when snapping fails.
    */
-  private snapDate(date: Date, edge: 'start' | 'end'): Date {
+  protected snapDate(date: Date, edge: 'start' | 'end'): Date {
     if (!date) {
       return date;
     }
@@ -744,7 +769,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
    * the given dates, if the end is after the start (or equal to it, when
    * allowed). Otherwise keeps the last position.
    */
-  private setSnappedStepRange(step: GanttStepElement, start: Date, end: Date, allowEmpty: boolean = false) {
+  protected setSnappedStepRange(step: GanttStepElement, start: Date, end: Date, allowEmpty: boolean = false) {
     if (end.getTime() < start.getTime() || (!allowEmpty && end.getTime() === start.getTime())) {
       return;
     }
@@ -755,7 +780,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     this.snappedEnd = end;
   }
 
-  private updateMoveElementFor(step: GanttStepElement) {
+  protected updateMoveElementFor(step: GanttStepElement) {
     if (!step) {
       this.hideMoveElement();
       return;
@@ -781,7 +806,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     this.moveElement.style.height = this._ganttContainer.clientHeight + "px";
   }
 
-  private hideMoveElement() {
+  protected hideMoveElement() {
     this.moveElement.style.display = "none";
   }
 
@@ -818,7 +843,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
    * row before it when moved down. Returns the step itself when the branch
    * stays in place.
    */
-  private findLiveRowOrderDropTarget(step: GanttStepElement): GanttStepElement {
+  protected findLiveRowOrderDropTarget(step: GanttStepElement): GanttStepElement {
     const order: Array<GanttStepElement> = this.liveRowOrder;
     if (!order) {
       return step;
@@ -858,7 +883,7 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     return (index < from || index > to) ? rows[index] : step;
   }
 
-  private internalMoveOrResizeCompleted(step: GanttStepElement, newPosition: GanttStepElement, move: boolean, event: Event) {
+  protected internalMoveOrResizeCompleted(step: GanttStepElement, newPosition: GanttStepElement, move: boolean, event: Event) {
     let newStepUid: string = step.uid;
     if (newPosition && step !== newPosition) {
       newStepUid = newPosition.uid;
@@ -1068,6 +1093,11 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
       }
     }
     order.splice(index, 0, ...moved);
+    this.showLiveRowOrder(step, order);
+  }
+
+  /* With liveRowReordering, shows the rows in the order they get when the dragged step is dropped. */
+  protected showLiveRowOrder(step: GanttStepElement, order: Array<GanttStepElement>) {
     this.liveRowOrder = order;
     this.updateStepsYPosition(order);
     this.liveNewParentUid = this.findNewParentUid(step, order);
@@ -1153,8 +1183,11 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
    * came from, so that it's seen as a sub-step and the row's step stays visible.
    */
   private updateSubStepYPosition(step: GanttStepElement, deltay: number) {
+    this.showSubStepOverRow(step, this.findRowStepAt(this._getRelativeCapturePointY() + deltay));
+  }
+
+  protected showSubStepOverRow(step: GanttStepElement, row: GanttStepElement) {
     const owner: GanttStepElement = step.owner;
-    const row: GanttStepElement = this.findRowStepAt(this._getRelativeCapturePointY() + deltay);
     let top: number = this.capturePointTopPx;
     if (row !== owner) {
       const movingDown: boolean = this.getRowSteps().indexOf(row) > this.getRowSteps().indexOf(owner);

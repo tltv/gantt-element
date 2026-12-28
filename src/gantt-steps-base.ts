@@ -156,6 +156,12 @@ export class GanttStepsBase extends GanttScrollerMixin(LitElement) implements Ga
         return this._rowLayout?.rows[index] ?? null;
     }
 
+    /** Top and height (incl. margins) of the given row in pixels, relative to the content. */
+    protected getRowBounds(index: number): { top: number, height: number } | null {
+        const layout: RowLayout | null = this._rowLayout;
+        return layout?.rows[index] ? { top: layout.tops[index], height: layout.heights[index] } : null;
+    }
+
     /** Sub-step or step of the given row whose bar is at the viewport point, or null when the point is on the background. */
     protected findStepInRowAt(row: GanttStepElement | null, clientX: number, clientY: number): GanttStepElement | null {
         if (!row) {

@@ -114,6 +114,45 @@ export function snapToResolution(date: Date, resolution: Resolution, zone: strin
     return addWallClock(nearest, offsetMs, zone);
 }
 
+/**
+ * The first snapping point after (`direction` 1) or before (-1) the date, or
+ * `null` when there's none. Works with any function that snaps to a nearby
+ * point: the date is moved further, a minute at first and then twice as far
+ * each time, until it snaps past the original date. Then the shortest such
+ * distance is searched, as points may have been skipped when they are unevenly
+ * spaced.
+ */
+export function findNextSnapPoint(date: Date, direction: 1 | -1, snap: (date: Date) => Date): Date | null {
+    const MINUTE_MS = 60 * 1000;
+    const MAX_DISTANCE_MS = 5 * 366 * DAY_MS;
+    const snapPast = (distance: number): Date | null => {
+        const snapped = snap(new Date(date.getTime() + direction * distance));
+        return (snapped.getTime() - date.getTime()) * direction > 0 ? snapped : null;
+    };
+    let tooShort = 0;
+    let distance = MINUTE_MS;
+    let next = snapPast(distance);
+    while (!next) {
+        tooShort = distance;
+        distance *= 2;
+        if (distance > MAX_DISTANCE_MS) {
+            return null;
+        }
+        next = snapPast(distance);
+    }
+    while (distance - tooShort > MINUTE_MS) {
+        const middle = Math.floor((tooShort + distance) / 2);
+        const snapped = snapPast(middle);
+        if (snapped) {
+            distance = middle;
+            next = snapped;
+        } else {
+            tooShort = middle;
+        }
+    }
+    return next;
+}
+
 const ISO_DURATION = /^([+-])?P(?:(\d+(?:[.,]\d+)?)W)?(?:(\d+(?:[.,]\d+)?)D)?(?:T(?:(\d+(?:[.,]\d+)?)H)?(?:(\d+(?:[.,]\d+)?)M)?(?:(\d+(?:[.,]\d+)?)S)?)?$/i;
 
 /**

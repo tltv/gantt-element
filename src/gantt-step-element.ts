@@ -49,6 +49,34 @@ export class GanttStepElement extends GanttSubStepsBase {
             cursor: move;
         }
 
+        /* The class is set with the gantt's keyboardNavigation. */
+        :host(.keyboard-focusable:focus) {
+            outline: none;
+        }
+        :host(.keyboard-focusable:focus-visible),
+        :host(.keyboard-moving) {
+            outline: 2px solid var(--gantt-focus-color, #1976d2);
+            outline-offset: -2px;
+        }
+        /* Arrow keys move or resize the step. */
+        :host(.keyboard-moving) {
+            outline-style: dashed;
+        }
+        /* The outline is under the sub-steps, which may cover the whole step: drawn over them too. */
+        :host(.has-sub-steps.keyboard-focusable:focus-visible)::after,
+        :host(.has-sub-steps.keyboard-moving)::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            border: 2px solid var(--gantt-focus-color, #1976d2);
+            border-radius: inherit;
+            pointer-events: none;
+        }
+        :host(.has-sub-steps.keyboard-moving)::after {
+            border-style: dashed;
+        }
+
         /* A moving step with its branch, or a step with a moving sub-step, is shown above the other rows. */
         :host([moving]),
         :host(.sub-step-moving),

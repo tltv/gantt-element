@@ -95,6 +95,7 @@
         Snap:<input id="ganttsnap" type="checkbox" onchange="onSnapChange()" title="Moved and resized steps snap to the start of the nearest hour, day, week, month or year, depending on the resolution."></input>
         Hierarchy lines:<input id="gantthierarchylines" type="checkbox" checked onchange="onHierarchyLinesChange()" title="Lines from parent steps to their child rows."></input>
         Live row reordering:<input id="ganttlivereorder" type="checkbox" checked onchange="onLiveRowReorderingChange()" title="While a step is dragged to another row, the other rows make room for it, showing the order after the drop."></input>
+        Keyboard navigation:<input id="ganttkeyboardnavigation" type="checkbox" checked onchange="onKeyboardNavigationChange()" title="Focus rows and steps, and move and resize steps with the keyboard."></input>
       </div>
       <div class="wrapper-for-gantt">
         <div id="left-wrapper">
@@ -103,7 +104,7 @@
             <div id="left-content"></div>
           </div>
         </div>
-        <gantt-element id="gantt" resolution="Day" liverowreordering hierarchylinesvisible start="2020-04-01" end="2020-06-05">
+        <gantt-element id="gantt" resolution="Day" liverowreordering hierarchylinesvisible keyboardnavigation start="2020-04-01" end="2020-06-05">
           <gantt-step-element caption="Step A" start="2020-04-07T00:00:00" end="2020-04-11T00:00:00">
             <span id="progress-element"></span>
           </gantt-step-element>
@@ -235,6 +236,10 @@
         document.getElementById("gantt").hierarchyLinesVisible = document.getElementById("gantthierarchylines").checked;
       }
 
+      function onKeyboardNavigationChange() {
+        document.getElementById("gantt").keyboardNavigation = document.getElementById("ganttkeyboardnavigation").checked;
+      }
+
       function onSnapChange() {
         document.getElementById("gantt").snapToResolution = document.getElementById("ganttsnap").checked;
       }
@@ -260,6 +265,7 @@
         if (isRestored("ganttcurrenttime")) onCurrentTimeChange();
         if (isRestored("ganttsnap")) onSnapChange();
         if (isRestored("ganttlivereorder")) onLiveRowReorderingChange();
+        if (isRestored("ganttkeyboardnavigation")) onKeyboardNavigationChange();
       });
 
       // Keep the left panel aligned with the gantt: header as tall as the timeline, and
