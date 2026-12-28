@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { Resolution } from 'tltv-timeline-element/dist/src/model/Resolution.js';
 import { formatDateTime, parseDateTime } from '../src/util/ganttUtil';
-import { parseDuration, shiftBySlot, snapToResolution } from '../src/util/snap';
+import { findNextSnapPoint, parseDuration, shiftBySlot, snapToResolution } from '../src/util/snap';
 
 const HOUR = 3600 * 1000;
 const HELSINKI = 'Europe/Helsinki';
@@ -98,9 +98,36 @@ describe('shiftBySlot', () => {
     [Resolution.Day, 1, '2020-03-28T10:15:00', '2020-03-29T10:15:00'], // 23 hour day
     [Resolution.Week, -1, '2020-04-01T10:15:00', '2020-03-25T10:15:00'],
     [Resolution.Month, 1, '2020-01-31T10:15:00', '2020-02-29T10:15:00'],
+    [Resolution.Month, 2, '2020-01-31T10:15:00', '2020-03-31T10:15:00'],
+    [Resolution.Month, 0, '2020-01-31T10:15:00', '2020-01-31T10:15:00'],
+    [Resolution.Day, -3, '2020-03-30T10:15:00', '2020-03-27T10:15:00'],
     [Resolution.Month, -1, '2020-01-15T10:15:00', '2019-12-15T10:15:00'],
     [Resolution.Year, 1, '2020-02-29T10:15:00', '2021-02-28T10:15:00'],
-  ] as const)('%s by %s', (resolution, direction, from, to) => {
-    expect(shiftBySlot(parseDateTime(from, ZONE), resolution, ZONE, direction)).toEqual(parseDateTime(to, ZONE));
+  ] as const)('%s by %s', (resolution, slots, from, to) => {
+    expect(shiftBySlot(parseDateTime(from, ZONE), resolution, ZONE, slots)).toEqual(parseDateTime(to, ZONE));
+  });
+});
+
+describe('findNextSnapPoint', () => {
+  /** Rounds down to a full hour from 08:00 to 17:00 UTC on a weekday. */
+  const workingHour = (date: Date) => {
+    const snapped = new Date(Math.floor(date.getTime() / HOUR) * HOUR);
+    while (snapped.getUTCDay() % 6 === 0 || snapped.getUTCHours() < 8 || snapped.getUTCHours() > 17) {
+      snapped.setTime(snapped.getTime() - HOUR);
+    }
+    return snapped;
+  };
+
+  test.each([
+    [1, '2020-04-03T16:00:00Z', '2020-04-03T17:00:00Z'],
+    [1, '2020-04-03T17:00:00Z', '2020-04-06T08:00:00Z'], // over the weekend
+    [-1, '2020-04-06T08:00:00Z', '2020-04-03T17:00:00Z'],
+  ] as const)('unevenly spaced points, direction %s from %s', (direction, from, to) => {
+    expect(findNextSnapPoint(new Date(from), direction, workingHour)).toEqual(new Date(to));
+  });
+
+  test('null when there is no point in the direction', () => {
+    const only = new Date('2020-04-03T17:00:00Z');
+    expect(findNextSnapPoint(only, 1, () => only)).toBe(null);
   });
 });

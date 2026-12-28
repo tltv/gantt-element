@@ -465,6 +465,7 @@ export class GanttElement extends BackgroundGridMixin(GanttKeyboardBase) {
     this.updateContainerHeight();
     this.updateContentWidth();
     this.updateContainerStyle();
+    this.updateKeyboardMovePosition();
   }
 
   /*

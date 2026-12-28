@@ -342,6 +342,75 @@ describe('move mode', () => {
     expect(events).toEqual([[], []]);
   });
 
+  test('cannot be started while the step is dragged with the mouse', async () => {
+    const gantt = await fixture(props, steps);
+    const moves = collect(gantt, 'ganttStepMove');
+    await focusStep(gantt, 2);
+    const step = rowSteps(gantt)[2];
+    const left = step.getBoundingClientRect().left;
+    const [x, y] = center(step);
+    mouse('mousedown', x, y, { target: step });
+    await frames(3);
+    mouse('mousemove', x + 40, y, { target: step });
+    await press('{Enter}');
+    expect(step.classList.contains('keyboard-moving')).toBe(false);
+    mouse('mousemove', x + 80, y, { target: step });
+    mouse('mouseup', x + 80, y, { target: step });
+    await frames(3);
+    expect(moves).toMatchObject([{ uid: 'c', start: '2020-04-14T00:00:00', end: '2020-04-17T00:00:00' }]);
+    await press('{Escape}');
+    expect(step.getBoundingClientRect().left).toBeCloseTo(left + 80, 0);
+    // possible again after the drag
+    await focusStep(gantt, 2, true);
+    expect(step.classList.contains('keyboard-moving')).toBe(true);
+  });
+
+  test('ends when the moved sub-step is removed', async () => {
+    const gantt = await fixture(props, steps);
+    const moves = collect(gantt, 'ganttStepMove');
+    await focusStep(gantt, 1);
+    await press('{ArrowRight}{Enter}{ArrowRight}');
+    const step = allSteps(gantt).find((s) => s.uid === 'b1')!;
+    expect(step.moving).toBe(true);
+    step.remove();
+    await frames(3);
+    expect(step.moving).toBe(false);
+    scrollContainer(gantt).focus();
+    await press('{Enter}');
+    expect(focused(gantt)).toBe('row a');
+    expect(moves).toEqual([]);
+  });
+
+  test('month steps back return to the original dates', async () => {
+    const gantt = await fixture({ start: '2020-01-01', end: '2020-12-31', resolution: Resolution.Month, zone: ZONE }, [
+      { attrs: { uid: 'x', start: '2020-01-31T00:00:00', end: '2020-03-31T00:00:00' } },
+    ]);
+    const moves = collect(gantt, 'ganttStepMove');
+    const resizes = collect(gantt, 'ganttStepResize');
+    await focusStep(gantt, 0, true);
+    await press('{ArrowRight}{ArrowLeft}{Control>}{ArrowRight}{ArrowLeft}{/Control}{Enter}');
+    expect([moves, resizes]).toEqual([[], []]);
+    await press('{Enter}{ArrowRight}{ArrowRight}{Enter}');
+    expect(moves).toMatchObject([{ start: '2020-03-31T00:00:00' }]);
+  });
+
+  test('step stays at its dates when the gantt is resized', async () => {
+    const gantt = await fixture(props, steps);
+    const moves = collect(gantt, 'ganttStepMove');
+    const step = rowSteps(gantt)[2];
+    await focusStep(gantt, 2, true);
+    await press('{ArrowRight}');
+    gantt.parentElement!.style.width = '900px';
+    // a day is 30px
+    await vi.waitFor(() => {
+      const rect = step.getBoundingClientRect();
+      expect(rect.left - gantt.getBoundingClientRect().left).toBeCloseTo(12 * 30, 0);
+      expect(rect.width).toBeCloseTo(3 * 30, 0);
+    });
+    await press('{Enter}');
+    expect(moves).toMatchObject([{ start: '2020-04-13T00:00:00', end: '2020-04-16T00:00:00' }]);
+  });
+
   test('accepted without changes fires nothing', async () => {
     const gantt = await fixture(props, steps);
     const moves = collect(gantt, 'ganttStepMove');

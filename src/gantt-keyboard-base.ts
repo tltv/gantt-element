@@ -9,6 +9,8 @@ import { findNextSnapPoint, shiftBySlot } from './util/snap.js';
 
 type Direction = 1 | -1;
 type StepEdge = 'start' | 'end';
+/* Date an edge is moved from without snapping, and the slots it has been moved. */
+type EdgeOrigin = { date: Date, slots: number };
 
 /* Step moved and resized with the arrow keys. The dates shown are in snappedStart and snappedEnd. */
 type KeyboardMove = {
@@ -17,6 +19,7 @@ type KeyboardMove = {
   baseStart: Date,
   baseEnd: Date,
   resized: boolean,
+  origins: Record<StepEdge, EdgeOrigin>,
   /* Row index of the step (the owner's for a sub-step), and the one it's moved to. */
   fromRow: number,
   toRow: number,
@@ -123,6 +126,10 @@ export class GanttKeyboardBase extends GanttEventsBase {
 
   /** Called when steps or sub-steps are added or removed: a focused step may have been moved in the DOM, or removed. */
   _syncKeyboardFocus() {
+    // Not all browsers fire focusout when the focused element is removed.
+    if (this.keyboardMove && !this.contains(this.keyboardMove.step)) {
+      this.cancelKeyboardMove();
+    }
     const step: GanttStepElement = this.refocusStep;
     if (step && this.contains(step)) {
       this.refocusStep = null;
@@ -423,6 +430,8 @@ export class GanttKeyboardBase extends GanttEventsBase {
   private startKeyboardMove(step: GanttStepElement) {
     const movable: boolean = this.canMoveInTime(step) || this.canMoveBetweenRows(step);
     if ((!movable && !this.canResize(step)) || !step.start || !step.end
+      // being dragged with the mouse or touch
+      || this._eventTargetStep
       // waiting for the handler of a postponed move, see posponedMoveDOMChanges
       || step.style.pointerEvents === 'none') {
       return;
@@ -433,7 +442,10 @@ export class GanttKeyboardBase extends GanttEventsBase {
     this.snappedStart = step.start;
     this.snappedEnd = step.end;
     const row: number = this.getRowSteps().indexOf(this.getRowOf(step));
-    this.keyboardMove = { step, baseStart: step.start, baseEnd: step.end, resized: false, fromRow: row, toRow: row };
+    this.keyboardMove = {
+      step, baseStart: step.start, baseEnd: step.end, resized: false, fromRow: row, toRow: row,
+      origins: { start: { date: step.start, slots: 0 }, end: { date: step.end, slots: 0 } },
+    };
     if (movable) {
       step.moving = true;
       if (this.canMoveBetweenRows(step) && !step.substep) {
@@ -446,11 +458,33 @@ export class GanttKeyboardBase extends GanttEventsBase {
     this.updateMoveElementFor(step);
   }
 
-  /* The date of the edge moved to the next snapping point, or by one slot of the resolution without snapToResolution. */
-  private getNextDate(date: Date, edge: StepEdge, direction: Direction): Date | null {
-    return this.snapToResolution
-      ? findNextSnapPoint(date, direction, d => this.snapDate(d, edge))
-      : shiftBySlot(date, this._timeline.resolution, this.getTimeZone(), direction);
+  /* Keeps the step at its dates when the width of the content changes. */
+  protected updateKeyboardMovePosition() {
+    if (this.keyboardMove) {
+      this.setSnappedStepRange(this.keyboardMove.step, this.snappedStart, this.snappedEnd, true);
+      this.updateMoveElementFor(this.keyboardMove.step);
+    }
+  }
+
+  /*
+   * The date of the edge moved to the next snapping point, or by one slot of
+   * the resolution without snapToResolution. Slots are counted from the origin:
+   * January 31 moved to February 28 and back is January 31 again.
+   */
+  private getNextDate(edge: StepEdge, direction: Direction): { date: Date | null, origin: EdgeOrigin } {
+    const current: Date = edge === 'start' ? this.snappedStart : this.snappedEnd;
+    if (this.snapToResolution) {
+      const date: Date | null = findNextSnapPoint(current, direction, d => this.snapDate(d, edge));
+      return { date, origin: { date, slots: 0 } };
+    }
+    const shift = ({ date, slots }: EdgeOrigin) => shiftBySlot(date, this._timeline.resolution, this.getTimeZone(), slots);
+    let origin: EdgeOrigin = this.keyboardMove.origins[edge];
+    if (shift(origin).getTime() !== current.getTime()) {
+      // the end was moved with the start
+      origin = { date: current, slots: 0 };
+    }
+    origin = { date: origin.date, slots: origin.slots + direction };
+    return { date: shift(origin), origin };
   }
 
   private isBeforeTimeline(date: Date): boolean {
@@ -462,8 +496,11 @@ export class GanttKeyboardBase extends GanttEventsBase {
   }
 
   private moveInTimeByKey(direction: Direction) {
-    const { step, baseStart, baseEnd } = this.keyboardMove;
-    const start: Date = this.canMoveInTime(step) ? this.getNextDate(this.snappedStart, 'start', direction) : null;
+    const { step, baseStart, baseEnd, origins } = this.keyboardMove;
+    if (!this.canMoveInTime(step)) {
+      return;
+    }
+    const { date: start, origin } = this.getNextDate('start', direction);
     if (!start) {
       return;
     }
@@ -474,13 +511,16 @@ export class GanttKeyboardBase extends GanttEventsBase {
       return;
     }
     this.setSnappedStepRange(step, start, end, true);
+    origins.start = origin;
     this.stepMovedByKey(direction < 0 ? 'start' : 'end');
   }
 
   private resizeByKey(edge: StepEdge, direction: Direction) {
     const move: KeyboardMove = this.keyboardMove;
-    const date: Date = this.canResize(move.step)
-      ? this.getNextDate(edge === 'start' ? this.snappedStart : this.snappedEnd, edge, direction) : null;
+    if (!this.canResize(move.step)) {
+      return;
+    }
+    const { date, origin } = this.getNextDate(edge, direction);
     if (!date || (direction < 0 ? this.isBeforeTimeline(date) : this.isAfterTimeline(date))) {
       return;
     }
@@ -490,6 +530,7 @@ export class GanttKeyboardBase extends GanttEventsBase {
       return;
     }
     this.setSnappedStepRange(move.step, start, end);
+    move.origins[edge] = origin;
     move.baseStart = start;
     move.baseEnd = end;
     move.resized = true;

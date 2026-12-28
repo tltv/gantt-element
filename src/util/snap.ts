@@ -115,41 +115,63 @@ export function snapToResolution(date: Date, resolution: Resolution, zone: strin
 }
 
 /**
- * The date moved by one slot of the resolution, keeping the wall-clock time
- * in the zone. In months without the day, e.g. February 30, it's the last day
+ * The date moved by the given number of slots of the resolution (back when
+ * negative), keeping the wall-clock time in the zone. In months without the day, e.g. February 30, it's the last day
  * of the month.
  */
-export function shiftBySlot(date: Date, resolution: Resolution, zone: string, direction: 1 | -1): Date {
+export function shiftBySlot(date: Date, resolution: Resolution, zone: string, slots: number): Date {
     if (resolution === Resolution.Hour) {
-        return new Date(date.getTime() + direction * HOUR_MS);
+        return new Date(date.getTime() + slots * HOUR_MS);
     }
     const f = getZonedFields(date, zone);
     if (resolution === Resolution.Month || resolution === Resolution.Year) {
-        const months = f.year * 12 + (f.month - 1) + direction * (resolution === Resolution.Year ? 12 : 1);
+        const months = f.year * 12 + (f.month - 1) + slots * (resolution === Resolution.Year ? 12 : 1);
         const year = Math.floor(months / 12);
         const month = months - year * 12 + 1;
         const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
         return zonedWallTimeToInstant({ ...f, year, month, day: Math.min(f.day, lastDay) }, zone);
     }
     const days = resolution === Resolution.Week ? 7 : 1;
-    return zonedWallTimeToInstant({ ...f, ...fromEpochDay(epochDay(f.year, f.month, f.day) + direction * days) }, zone);
+    return zonedWallTimeToInstant({ ...f, ...fromEpochDay(epochDay(f.year, f.month, f.day) + slots * days) }, zone);
 }
 
 /**
  * The first snapping point after (`direction` 1) or before (-1) the date, or
  * `null` when there's none. Works with any function that snaps to a nearby
  * point: the date is moved further, a minute at first and then twice as far
- * each time, until it snaps past the original date.
+ * each time, until it snaps past the original date. Then the shortest such
+ * distance is searched, as points may have been skipped when they are unevenly
+ * spaced.
  */
 export function findNextSnapPoint(date: Date, direction: 1 | -1, snap: (date: Date) => Date): Date | null {
+    const MINUTE_MS = 60 * 1000;
     const MAX_DISTANCE_MS = 5 * 366 * DAY_MS;
-    for (let distance = 60 * 1000; distance <= MAX_DISTANCE_MS; distance *= 2) {
+    const snapPast = (distance: number): Date | null => {
         const snapped = snap(new Date(date.getTime() + direction * distance));
-        if ((snapped.getTime() - date.getTime()) * direction > 0) {
-            return snapped;
+        return (snapped.getTime() - date.getTime()) * direction > 0 ? snapped : null;
+    };
+    let tooShort = 0;
+    let distance = MINUTE_MS;
+    let next = snapPast(distance);
+    while (!next) {
+        tooShort = distance;
+        distance *= 2;
+        if (distance > MAX_DISTANCE_MS) {
+            return null;
+        }
+        next = snapPast(distance);
+    }
+    while (distance - tooShort > MINUTE_MS) {
+        const middle = Math.floor((tooShort + distance) / 2);
+        const snapped = snapPast(middle);
+        if (snapped) {
+            distance = middle;
+            next = snapped;
+        } else {
+            tooShort = middle;
         }
     }
-    return null;
+    return next;
 }
 
 const ISO_DURATION = /^([+-])?P(?:(\d+(?:[.,]\d+)?)W)?(?:(\d+(?:[.,]\d+)?)D)?(?:T(?:(\d+(?:[.,]\d+)?)H)?(?:(\d+(?:[.,]\d+)?)M)?(?:(\d+(?:[.,]\d+)?)S)?)?$/i;
