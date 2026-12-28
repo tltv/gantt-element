@@ -18,6 +18,21 @@ export interface GanttEventsInterface {
   snapOffset: string;
   snapFunction: GanttSnapFunction;
   readonly touching: boolean;
+  getTargetAt(clientX: number, clientY: number): GanttTarget | null;
+}
+
+/** What is at a point of the gantt's content, see getTargetAt(). */
+export interface GanttTarget {
+  /** Row index, `null` below the rows. */
+  index: number | null;
+  /** Uid of the row's step, also when the point is on the background. `null` below the rows. */
+  rowUid: string | null;
+  /** Uid of the step or sub-step at the point, `null` on the background. */
+  uid: string | null;
+  /** The step or sub-step at the point, `null` on the background. */
+  step: GanttStepElement | null;
+  /** Date at the point, a wall time `yyyy-MM-ddTHH:mm:ss` in the gantt's time zone. `null` past the end of the timeline. */
+  date: string | null;
 }
 
 declare global {
@@ -334,22 +349,60 @@ export class GanttEventsBase extends GanttTimelineMixin(GanttStepsBase) implemen
     this.handleMoveOrResize(event);
   }
 
+  /**
+   * Row, step and date at the given viewport point (`clientX` and `clientY` of
+   * an event), e.g. for a context menu: a long touch doesn't fire click events.
+   * `null` when the point isn't on the visible content: on the timeline, on a
+   * scroll bar that takes space, outside the gantt or before it's rendered.
+   */
+  public getTargetAt(clientX: number, clientY: number): GanttTarget | null {
+    if (!this._container || !this._timeline?.resolutionDiv) {
+      return null;
+    }
+    const container = this._container.getBoundingClientRect();
+    const x = clientX - container.left - this._container.clientLeft;
+    const y = clientY - container.top - this._container.clientTop;
+    // client size doesn't include scroll bars
+    if (x < 0 || y < 0 || x >= this._container.clientWidth || y >= this._container.clientHeight) {
+      return null;
+    }
+    const left = x + this._container.scrollLeft;
+    const index = this.findStepIndexAt(y + this._container.scrollTop);
+    const row = this.getRowStepAt(index);
+    const step = this.findStepInRowAt(row, clientX, clientY);
+    const date = left < this.getContentWidth() ? this._timeline.getDateForLeftPosition(left) : null;
+    return {
+      index,
+      rowUid: row?.uid ?? null,
+      uid: step?.uid ?? null,
+      step,
+      date: date ? formatDateTime(date, this.getTimeZone()) : null
+    };
+  }
+
   private _handleTap(event: Event) {
+    const date = formatDateTime(this._timeline.getDateForLeftPosition(GanttUtil.getPageX(event, this._container) - this.getContainerPageLeft()), this.getTimeZone());
     if(event.target instanceof GanttStepElement) {
+      const row: GanttStepElement = event.target.substep ? event.target.owner : event.target;
       this.dispatchEvent(new CustomEvent("ganttStepClick", {
         detail: {
           uid: event.target.uid,
           start: formatDateTime(event.target.start, this.getTimeZone()),
           end: formatDateTime(event.target.end, this.getTimeZone()),
+          index: this.getRowSteps().indexOf(row),
+          rowUid: row.uid,
+          date,
           step: event.target,
           event: event
         }
       }));
     } else {
+      const index = this.findStepIndexAt(GanttUtil.getPageY(event, this._container) - this.getContainerPageTop());
       this.dispatchEvent(new CustomEvent("ganttBackgroundClick", {
         detail: {
-          index: this.findStepIndexAt(GanttUtil.getPageY(event, this._container) - this.getContainerPageTop()),
-          date: formatDateTime(this._timeline.getDateForLeftPosition(GanttUtil.getPageX(event, this._container) - this.getContainerPageLeft()), this.getTimeZone()),
+          index,
+          rowUid: this.getRowStepAt(index)?.uid ?? null,
+          date,
           event: event
         }
       }));

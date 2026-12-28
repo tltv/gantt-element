@@ -8,6 +8,7 @@ import { BackgroundGridMixin } from './css-background-grid-mixin.js';
 import {getElementHeightWithMargin, DEFAULT_ZONE, formatDateTime, logDebug} from "./util/ganttUtil.js";
 import { presentUnlessFalse, trueUnlessFalse } from './util/converters.js';
 
+export type { GanttTarget } from './gantt-events-base.js';
 export type { GanttSnapContext, GanttSnapFunction } from './util/snap.js';
 
 
@@ -25,8 +26,8 @@ export type { GanttSnapContext, GanttSnapFunction } from './util/snap.js';
  *
  * @fires gantt-element-ready - After the first render.
  * @fires gantt-element-layout-change - Timeline height or horizontal scroll bar height changed, and after the first layout. `detail`: `{ timelineHeight, horizontalScrollbarHeight }`.
- * @fires ganttStepClick - Step clicked or tapped. `detail`: `{ uid, start, end, step, event }`.
- * @fires ganttBackgroundClick - Empty content area clicked or tapped. `detail`: `{ index, date, event }`, `index` is the row or `null`.
+ * @fires ganttStepClick - Step clicked or tapped. `detail`: `{ uid, start, end, index, rowUid, date, step, event }`, `index` and `rowUid` are the row and `date` the clicked point.
+ * @fires ganttBackgroundClick - Empty content area clicked or tapped. `detail`: `{ index, rowUid, date, event }`, `index` and `rowUid` are the row, `null` below the rows.
  * @fires ganttStepMove - Step moved. `detail`: `{ uid, newUid, start, end, step, event }`, `newUid` is the step whose row it was moved to.
  * @fires ganttStepResize - Step resized. `detail`: `{ uid, start, end, step, event }`.
  *
